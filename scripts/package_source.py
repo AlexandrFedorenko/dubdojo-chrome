@@ -27,6 +27,7 @@ SOURCES = {
 
 EXTRA = """
 .gitattributes .gitignore .prettierrc.json .github/workflows/check.yml PLAN.md package.json
+docs/screenshots/live-translation.png docs/screenshots/prepared-subtitles.png
 docs/architecture.md docs/design.md docs/platform-testing.md docs/store-release.md docs/store-tile.html
 docs/translation-quality.md docs/verification.md docs/store-assets/tile.png
 docs/store-assets/01-translated-captions.png docs/store-assets/02-voice-over.png

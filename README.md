@@ -1,38 +1,62 @@
-# DubDojo for Chrome
+# DubDojo
 
-[Русский](README.ru.md) · [Architecture](docs/architecture.md) · [Privacy](docs/privacy-en.md) · [License](LICENSE)
+[![Build and tests](https://github.com/AlexandrFedorenko/dubdojo-chrome/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/AlexandrFedorenko/dubdojo-chrome/actions/workflows/check.yml)
+[![Chrome Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)](manifest.json)
+[![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)](docs/architecture.md)
+[![WebAssembly](https://img.shields.io/badge/WebAssembly-654FF0?logo=webassembly&logoColor=white)](piper/worker.js)
+[![ONNX Runtime](https://img.shields.io/badge/ONNX-Runtime-005CED?logo=onnx&logoColor=white)](piper/NOTICE.txt)
+[![License GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-22A06B)](LICENSE)
 
-Translate English captions into Russian or Ukrainian and listen while you watch. DubDojo is a free, open-source Chrome extension. Translation and speech run on your device. No DubDojo account, subscription or API key is required.
+**Watch English tutorials with subtitles or voice-over in Russian or Ukrainian.**
 
-![DubDojo translating English captions over a video](docs/store-assets/01-translated-captions.png)
+DubDojo is a free Chrome extension for YouTube and Udemy. Chrome translates captions on your device. Piper and installed system voices read them aloud locally. No DubDojo account, subscription or API key is required.
 
-## Try it locally
+[Install locally](#install-locally) · [Architecture](docs/architecture.md) · [Privacy policy](https://alexandrfedorenko.github.io/dubdojo-chrome/privacy.html) · [Русский](README.ru.md)
 
-1. Use desktop Google Chrome 138 or later with the built-in Translator API available. Extract the manual ZIP or use this source directory.
-2. Open `chrome://extensions`, enable Developer mode, choose **Load unpacked** and select the folder containing `manifest.json`.
-3. Open a regular YouTube watch page or a Udemy lesson you can access. Enable English captions and click the DubDojo icon.
-4. Choose Russian or Ukrainian and start translation. Chrome may download a language pack. A Piper voice downloads about 63 MB on first use. A locally installed system voice is another option.
+## DubDojo in action
 
-**Stop** or close the panel to remove the overlay and restore the original audio. After an extension update reload the video tab.
+<table>
+  <thead><tr><th scope="col">Live translation</th><th scope="col">Prepared subtitles</th></tr></thead>
+  <tbody>
+    <tr>
+      <td valign="top"><img src="docs/screenshots/live-translation.png" width="360" alt="DubDojo's English interface translating an English caption into Russian"></td>
+      <td valign="top"><img src="docs/screenshots/prepared-subtitles.png" width="360" alt="DubDojo's English interface showing a bilingual transcript with clickable timestamps"></td>
+    </tr>
+    <tr>
+      <td valign="top">Chrome Translator processing sample captions in a YouTube test session.</td>
+      <td valign="top">An imported sample SRT with original lines, translations and jump controls.</td>
+    </tr>
+  </tbody>
+</table>
 
-## What to expect
+## Features
 
-- **Subtitles** translate visible captions. Automatic captions may take a moment to form a sentence.
-- **Voice-over** prepares up to two phrases ahead when timestamps are available. Open the YouTube transcript for smoother playback. Without timing information the video pauses for each phrase.
-- **Prepared subtitles** let you compare languages. With timestamps you can jump to a phrase and export SRT.
-- **No captions?** Import your own English SRT or VTT. DubDojo does not transcribe raw audio.
+- **Live subtitles** show the translation over the video and the original next to it when enabled.
+- **Local voice-over** uses Denis, Dmitri, Lada or a system voice. With subtitle timings available, DubDojo prepares up to two phrases ahead.
+- **Prepared subtitles** let you compare both languages, jump to a line and export a translated SRT when timestamps are available.
+- **SRT and VTT import** lets you supply an English caption track. A glossary helps keep technical terms consistent across a lesson.
 
-Other HTTPS sites with standard HTML5 caption tracks are experimental. Embedded players, Shorts and mobile browsers are unsupported. See [test coverage](docs/verification.md) for the limits of automated checks.
+## Install locally
 
-## Engineering notes
+1. Use desktop Chrome 138 or later with Chrome Translator available. Clone the repository or download and extract its source.
+2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the directory containing `manifest.json`.
+3. Open a YouTube watch page or a Udemy lesson with English captions. Click DubDojo, choose a translation language and mode, then click **Start translating**.
+4. Click **Stop** or close the panel to clear DubDojo's subtitles and restore the original audio.
 
-A player can replace a caption before its translation returns. The extension tags each request with a session and cue revision so a late result or error cannot interrupt a newer phrase. [See the regression test](tests/background.test.cjs) and [follow a caption through the extension](docs/architecture.md#follow-one-caption).
+Chrome may download a language pack on first use. Piper downloads roughly 63 MB per selected voice. Other HTML5 players have experimental support. [Compatibility and test results](docs/verification.md)
 
-Piper runs in a dedicated worker. The panel keeps at most two pending synthesis jobs and six recent clips. [The queue tests](tests/piper.test.cjs) simulate a stalled worker and 10,800 phrases. They check queue sizes and reuse, not real-time performance on a particular machine.
+## Architecture and development
 
-## Build and test
+| Area | Implementation |
+| --- | --- |
+| Browser integration | Manifest V3 service worker, content scripts and Chrome Side Panel |
+| Translation | Chrome Translator API and a translation queue scoped to each lesson |
+| Voice-over | Piper and ONNX Runtime Web in a dedicated worker, with Web Audio playback |
+| Verification | Node.js tests, isolated Chrome smoke checks and reproducible ZIP packaging |
 
-Use Node.js 22 or 24 and Python 3.10+. No npm dependencies are needed.
+[Follow a caption through the extension](docs/architecture.md#follow-one-caption) · [Regression tests for the voice queue](tests/piper.test.cjs)
+
+Use Node.js 22 or 24 and Python 3.10+. The extension and local tests have no npm dependencies.
 
 ```sh
 npm test
@@ -40,12 +64,10 @@ npm run check
 python3 scripts/verify_release.py
 ```
 
-Run `npm run format:check` to check first-party JavaScript or `npm run format` to format it. These commands use a pinned version of Prettier through npm and require network access on first use. The extension and local tests have no npm dependencies.
+Run `npm run format:check` to check first-party JavaScript with the pinned Prettier version. Add `--chrome` to the release verifier for smoke tests in an isolated Chrome profile. This requires Chrome and network access.
 
-The release command runs both checks and creates manual, store and listing ZIPs in `dist/`. Add `--chrome` for isolated browser tests requiring network access, Chrome and voice downloads. Set `CHROME_PATH` if Chrome is outside the standard macOS location. The browser tests use fixtures for some video and caption inputs.
-
-See [source and build notes](docs/licensing.md) for the source archive and third-party code. Report problems with your Chrome version, OS, language, mode and steps to reproduce. Omit private lesson links, account details and course content.
+[Report a reproducible issue](https://github.com/AlexandrFedorenko/dubdojo-chrome/issues) · [Source and build instructions](docs/licensing.md)
 
 ## License
 
-DubDojo is licensed under [GNU GPL version 3 only](LICENSE) and comes without warranty. [Third-party notices](NOTICE.txt) apply to the respective components.
+DubDojo is licensed under [GNU GPL version 3 only](LICENSE). See the [third-party notices](NOTICE.txt) for the bundled components.
