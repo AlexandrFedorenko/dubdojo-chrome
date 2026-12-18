@@ -1,0 +1,14 @@
+DubDojo for Chrome
+Copyright (C) 2026 DubDojo contributors
+
+You may redistribute and modify DubDojo under the GNU General Public License,
+version 3 only. This software comes without any warranty. See LICENSE.
+
+The extension includes the editable JavaScript, HTML and CSS. The matching
+DubDojo-Chrome-<version>-Source.zip includes the packaging scripts, tests,
+upstream phonemizer sources and build instructions. Distribute the source
+archive alongside the extension or give a direct free download link next to
+the extension download. See docs/licensing.md in the source package.
+
+Third-party components retain their own licenses. See piper/NOTICE.txt,
+piper/NOTICE-onnxruntime.txt, assets/LICENSE-IBMPlex and assets/LICENSE-ChakraPetch.

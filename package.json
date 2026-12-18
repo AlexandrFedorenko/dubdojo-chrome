@@ -1,0 +1,14 @@
+{
+  "name": "dubdojo-chrome",
+  "version": "1.0.3",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "description": "Translate English captions and play local voice-over on YouTube and Udemy.",
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "check": "node scripts/check.cjs",
+    "package": "python3 scripts/package_extension.py --store",
+    "format:check": "npm exec --yes --ignore-scripts --package=prettier@3.10.3 -- prettier --check \"*.js\" \"scripts/*.cjs\" \"tests/*.cjs\" \"preview/*.js\" piper/worker.js",
+    "format": "npm exec --yes --ignore-scripts --package=prettier@3.10.3 -- prettier --write \"*.js\" \"scripts/*.cjs\" \"tests/*.cjs\" \"preview/*.js\" piper/worker.js"
+  }
+}

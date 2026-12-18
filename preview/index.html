@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DubDojo — проверка локального перевода</title>
+  <link rel="stylesheet" href="../styles/panel.css">
+</head>
+<body>
+  <header class="brand"><img src="../assets/mark.svg" alt="">DubDojo</header>
+  <main style="max-width:740px">
+    <h1>Проверка локального перевода</h1>
+    <p id="capability" role="status">Проверяем поддержку…</p>
+    <p id="nano" class="hint"></p>
+    <p id="webgpu" class="hint"></p>
+    <label><input id="with-terms" type="checkbox" style="width:auto;min-height:0"> Сохранять код и применять глоссарий</label>
+    <div class="voice-actions">
+      <button id="ru" class="primary" type="button">Английский → Русский</button>
+      <button id="uk" class="primary" type="button">Английский → Украинский</button>
+      <button id="cancel" type="button" disabled>Остановить</button>
+    </div>
+    <p id="status" role="status">Выберите язык для проверки.</p>
+    <progress id="download" max="1" value="0" hidden></progress>
+    <dl id="results"></dl>
+  </main>
+  <script src="cases.js"></script>
+  <script src="../core.js"></script>
+  <script src="../translation.js"></script>
+  <script src="preview.js"></script>
+</body>
+</html>

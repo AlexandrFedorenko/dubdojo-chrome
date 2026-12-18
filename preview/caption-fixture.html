@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Build your first project</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0e1423;color:#f1f4ff;font:20px/1.45 system-ui,sans-serif}
+main{position:relative;height:100vh;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at top right,#25335b,#0e1423 70%)}
+video{position:absolute;inset:0;width:100%;height:100%}
+.scene{position:relative;width:min(760px,85vw);align-self:start;margin-top:13vh}
+p{margin:0;color:#a9b9df}
+h1{font-size:clamp(2rem,5vw,4rem);line-height:1.08;margin:14px 0 26px;font-weight:700;letter-spacing:-.035em}
+pre{margin:0;padding:26px 32px;color:#d9e7ff;background:#10192c;border:1px solid #415378;border-radius:12px;font:22px/1.55 ui-monospace,monospace}
+.comment{color:#9db6df}
+.ytp-caption-segment{position:absolute;left:-100vw}
+</style>
+<main id="movie_player">
+  <video aria-label="Example programming lesson"></video>
+  <section class="scene">
+    <p>Sample coding lesson</p>
+    <h1>Build your first project</h1>
+    <pre><span class="comment"># Open the project folder</span>
+cd first-project
+npm run build</pre>
+  </section>
+  <div class="caption-window"><span class="ytp-caption-segment">Open the editor.</span></div>
+</main>
+<script>
+  // Ten silent seconds give the fixture a real media clock.
+  const rate=8000, wav=new DataView(new ArrayBuffer(44+rate*10));
+  const word=(at,text)=>[...text].forEach((c,i)=>wav.setUint8(at+i,c.charCodeAt(0)));
+  word(0,'RIFF');wav.setUint32(4,wav.byteLength-8,true);word(8,'WAVEfmt ');wav.setUint32(16,16,true);
+  wav.setUint16(20,1,true);wav.setUint16(22,1,true);wav.setUint32(24,rate,true);wav.setUint32(28,rate,true);
+  wav.setUint16(32,1,true);wav.setUint16(34,8,true);word(36,'data');wav.setUint32(40,rate*10,true);
+  new Uint8Array(wav.buffer).fill(128,44);
+  document.querySelector('video').src=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));
+</script>
+</html>

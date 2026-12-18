@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DubDojo</title>
+  <link rel="stylesheet" href="styles/panel.css">
+</head>
+<body hidden>
+  <header class="brand"><img src="assets/mark.svg" alt=""><span>DubDojo</span></header>
+  <nav class="tabs" role="tablist" aria-label="Разделы DubDojo">
+    <button id="lesson-tab" type="button" role="tab" aria-controls="lesson-panel" aria-selected="true">Урок</button>
+    <button id="settings-tab" type="button" role="tab" aria-controls="settings-panel" aria-selected="false" tabindex="-1">Настройки</button>
+  </nav>
+  <main>
+    <section id="lesson-panel" role="tabpanel" aria-labelledby="lesson-tab">
+      <h1>Перевод урока</h1>
+      <p id="lesson" class="hint" hidden></p>
+      <details class="quick-start" id="quick-start">
+        <summary data-help="Короткая инструкция по запуску перевода и озвучки.">Как пользоваться</summary>
+        <ol class="hint">
+          <li>Откройте видео YouTube или урок Udemy, включите английские субтитры CC и нажмите значок DubDojo.</li>
+          <li>Выберите язык перевода и режим, затем нажмите «Начать перевод». При первом запуске Chrome скачает языковой пакет.</li>
+          <li>Для подготовленных субтитров откройте расшифровку. На YouTube она находится в описании видео, на Udemy — рядом с плеером.</li>
+          <li>На других сайтах попробуйте видео с английскими CC. Если они не читаются, загрузите свой файл SRT или VTT в настройках.</li>
+        </ol>
+        <p class="hint">Перевод работает на этом компьютере. Голос и вид субтитров можно выбрать в настройках.</p>
+      </details>
+      <label for="target-language">Перевод с английского на</label>
+      <div class="select-field"><select id="target-language"></select></div>
+      <label for="mode">Режим</label>
+      <div class="select-field">
+        <select id="mode">
+          <option value="text">Субтитры</option>
+          <option value="text-synchronized">Подготовленные субтитры</option>
+          <option value="voice">Озвучка</option>
+        </select>
+      </div>
+      <label class="checkbox-row"><input id="caption-overlay" type="checkbox" checked> Показывать субтитры поверх видео</label>
+
+      <section class="workflow" id="workflow" data-phase="idle" aria-label="Подготовка урока">
+        <div class="actions">
+          <button id="start" class="primary" type="button">Начать перевод</button>
+          <button id="stop" type="button" disabled hidden>Остановить</button>
+        </div>
+        <div class="feedback" role="status">
+          <p id="workflow-title" hidden></p>
+          <p id="status">Включите английские CC в плеере.</p>
+        </div>
+        <div class="actions">
+          <button id="recover-voice" type="button" hidden>Продолжить с субтитрами</button>
+          <button id="use-live-captions" type="button" hidden>Переводить текущие субтитры</button>
+          <button id="open-youtube" type="button" hidden>Открыть на YouTube</button>
+          <button id="import-instead" type="button" hidden>Импортировать SRT/VTT</button>
+          <button id="retry-connection" type="button" hidden>Переподключиться</button>
+          <button id="reload-panel" type="button" hidden>Перезагрузить панель</button>
+        </div>
+        <progress id="download" aria-label="Подготовка" max="1" value="0" hidden></progress>
+      </section>
+      <div id="player-picker" hidden>
+        <label for="player-choice">Выберите видео на странице</label>
+        <div class="select-field"><select id="player-choice"></select></div>
+      </div>
+      <section class="transcript" aria-label="Текущая фраза" id="current-cue" hidden>
+        <h2>Текущая фраза</h2>
+        <p id="translated" dir="auto">—</p>
+        <p id="original" dir="auto">—</p>
+        <button id="repeat" type="button" disabled>Повторить перевод</button>
+        <button id="jump-current" type="button" hidden>К началу фразы</button>
+      </section>
+      <details class="study-section" id="compare-section" hidden>
+        <summary data-help="Сравните исходные и переведённые фразы. Нажмите таймкод, чтобы перейти к нужному месту.">Оригинал и перевод по фразам</summary>
+        <dl id="prepared-lines"></dl>
+        <div class="actions">
+          <button id="compare-previous" type="button">Назад</button>
+          <button id="compare-next" type="button">Далее</button>
+          <button id="download-srt" type="button" hidden>Скачать перевод SRT</button>
+        </div>
+        <p id="compare-page" class="hint" role="status"></p>
+      </details>
+    </section>
+
+    <section id="settings-panel" role="tabpanel" aria-labelledby="settings-tab" hidden>
+      <h1>Настройки</h1>
+      <label for="ui-language">Язык интерфейса</label>
+      <div class="select-field"><select id="ui-language">
+        <option value="en">English</option>
+        <option value="ru">Русский</option>
+        <option value="uk">Українська</option>
+      </select></div>
+      <section class="settings-section" aria-labelledby="translator-heading">
+        <h2 id="translator-heading">Переводчик</h2>
+        <p class="hint">Перевод выполняет Chrome на этом компьютере. Текст субтитров никуда не отправляется.</p>
+        <label for="translation-glossary">Глоссарий</label>
+        <textarea id="translation-glossary" rows="3" maxlength="1600" spellcheck="false"></textarea>
+        <p class="hint">Укажите по одному термину на строку. Например, <code>S3 bucket = бакет S3</code>.</p>
+        <label for="translation-sample">Английская фраза для проверки</label>
+        <input id="translation-sample" type="text" maxlength="500" autocomplete="off">
+        <div class="voice-actions">
+          <button id="test-translation" type="button">Проверить перевод</button>
+        </div>
+        <p id="translation-status" class="hint" role="status" dir="auto" hidden></p>
+      </section>
+      <section class="settings-section" aria-labelledby="voice-heading">
+        <h2 id="voice-heading">Голос</h2>
+        <label for="original-level">Громкость оригинала под озвучкой</label>
+        <div class="select-field"><select id="original-level">
+          <option value="0">0%</option><option value="0.1">10%</option><option value="0.2">20%</option>
+          <option value="0.4">40%</option><option value="0.6">60%</option><option value="1">100%</option>
+        </select></div>
+        <label for="voice">Голос языка перевода</label>
+        <div class="select-field"><select id="voice"><option value="">Проверяем голоса…</option></select></div>
+        <p class="hint" id="voice-info"></p>
+        <label for="rate">Темп речи</label>
+        <div class="select-field">
+          <select id="rate">
+            <option value="0.75">0,75× · медленно</option>
+            <option value="0.9" selected>0,9× · спокойно</option>
+            <option value="1">1× · обычно</option>
+            <option value="1.1">1,1× · чуть быстрее</option>
+            <option value="1.25">1,25× · быстрее</option>
+            <option value="1.5">1,5× · быстро</option>
+          </select>
+        </div>
+        <div class="voice-actions">
+          <button id="test-voice" type="button" disabled>Послушать голос</button>
+          <button id="refresh-voices" type="button">Обновить голоса</button>
+          <button id="stop-lesson-for-voice" type="button" hidden>Остановить урок и настроить голос</button>
+        </div>
+        <div id="voice-download">
+          <p class="hint">Этот голос нужно один раз скачать, 63 МБ. Потом он работает без интернета.</p>
+          <button id="download-voice" type="button">Скачать и послушать</button>
+        </div>
+        <details class="quick-start" id="voice-help">
+          <summary data-help="Как добавить голоса macOS или Windows.">Как добавить системные голоса</summary>
+          <ul class="hint">
+            <li>Mac: «Системные настройки» → «Универсальный доступ» → «Устный контент» → «Системный голос» → «Управлять голосами». Скачайте русский или украинский голос.</li>
+            <li>Windows: «Параметры» → «Время и язык» → «Речь» → «Добавить голоса». Выберите русский или украинский.</li>
+            <li>Затем нажмите «Обновить голоса». Если голос не появился, перезапустите Chrome.</li>
+          </ul>
+        </details>
+        <p id="voice-availability" class="hint" role="status" hidden></p>
+        <p id="voice-test-status" class="hint" role="status" hidden></p>
+      </section>
+
+      <section class="settings-section" aria-labelledby="captions-heading">
+        <h2 id="captions-heading">Субтитры на видео</h2>
+        <label for="caption-font">Шрифт</label>
+        <div class="select-field"><select id="caption-font">
+          <option value="plex">IBM Plex Sans</option>
+          <option value="system">Системный</option>
+          <option value="serif">С засечками</option>
+          <option value="monospace">Моноширинный</option>
+        </select></div>
+        <div class="caption-setting-label"><label for="caption-size">Размер текста</label><output id="caption-size-value" for="caption-size">18 px</output></div>
+        <input class="caption-range" id="caption-size" type="range" min="12" max="40" value="18">
+        <div class="caption-setting-label"><label for="caption-color">Цвет текста</label><span id="caption-color-swatch" aria-hidden="true"></span><output id="caption-color-value" for="caption-color">По умолчанию</output></div>
+        <input class="caption-range" id="caption-color" type="range" min="0" max="5" value="0">
+        <div class="caption-setting-label"><label for="caption-transparency">Прозрачность фона</label><output id="caption-transparency-value" for="caption-transparency">0%</output></div>
+        <input class="caption-range" id="caption-transparency" type="range" min="0" max="100" step="5" value="0">
+        <label for="caption-original">Показывать</label>
+        <div class="select-field"><select id="caption-original"><option value="both">Оригинал и перевод</option><option value="translation">Только перевод</option></select></div>
+        <p class="hint">Перетащите субтитры за ручку. Положение сохранится автоматически.</p>
+        <button id="caption-reset-position" class="caption-reset" type="button" disabled>Сбросить положение</button>
+      </section>
+
+      <section class="settings-section" aria-labelledby="files-heading">
+        <h2 id="files-heading">Работа с файлами</h2>
+        <details class="study-section" id="file-import">
+          <summary data-help="Если у вас есть файл субтитров к открытому видео, используйте его вместо CC.">Импорт субтитров SRT и VTT</summary>
+          <p class="hint">Выберите файл с таймкодами для открытого видео. Затем вернитесь на вкладку «Урок» и запустите перевод.</p>
+          <label for="caption-file">Файл субтитров</label>
+          <input id="caption-file" type="file" accept=".srt,.vtt,text/vtt">
+          <button id="clear-caption-file" type="button" hidden>Убрать файл</button>
+          <p id="caption-file-status" class="hint" role="status"></p>
+        </details>
+      </section>
+
+      <details class="settings-section">
+        <summary data-help="Проверьте, видит ли DubDojo видео и субтитры и доступны ли переводчик и голос.">Диагностика</summary>
+        <dl class="diagnostics">
+          <div><dt>Переводчик</dt><dd id="model-state">Проверяем…</dd></div>
+          <div><dt>Видео</dt><dd id="player-state">Не подключено</dd></div>
+          <div><dt>Субтитры</dt><dd id="captions-state">Не подключены</dd></div>
+          <div><dt>Голос</dt><dd id="voice-state">Проверяем…</dd></div>
+        </dl>
+      </details>
+      <footer class="about">
+        <a href="NOTICE.txt" target="_blank" rel="noopener noreferrer">Лицензии и исходный код</a>
+      </footer>
+    </section>
+  </main>
+  <script src="core.js"></script>
+  <script src="lesson-core.js"></script>
+  <script src="voice-models.js"></script>
+  <script src="piper.js"></script>
+  <script src="transcript-panel.js"></script>
+  <script src="locale.js"></script>
+  <script src="translation.js"></script>
+  <script src="lesson-preparation.js"></script>
+  <script src="panel-help.js"></script>
+  <script src="panel-channel.js"></script>
+  <script src="panel.js"></script>
+</body>
+</html>

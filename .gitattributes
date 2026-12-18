@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.ttf binary
+*.png binary
+*.wasm binary
+*.data binary
+piper/ort*.js -text linguist-vendored
+piper/ort*.mjs -text linguist-vendored
+piper/piper_phonemize.js -text linguist-vendored
+piper/NOTICE-onnxruntime.txt -text
+assets/LICENSE-* -text

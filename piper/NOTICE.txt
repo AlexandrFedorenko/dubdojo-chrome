@@ -1,0 +1,20 @@
+Third-party components in this folder
+
+ort.wasm.min.js, ort-wasm-simd-threaded.mjs, ort-wasm-simd-threaded.wasm
+  ONNX Runtime Web 1.31.1, Microsoft. MIT, see LICENSE-onnxruntime.txt.
+  Unmodified files from https://www.npmjs.com/package/onnxruntime-web/v/1.31.1
+
+piper_phonemize.js, piper_phonemize.wasm, piper_phonemize.data
+  Unmodified files from https://www.npmjs.com/package/@diffusionstudio/piper-wasm/v/1.0.0
+  They contain espeak-ng, GPL-3.0-or-later, see LICENSE-GPL-3.0.txt.
+  Sources and build steps: https://github.com/wide-video/piper-phonemize, https://github.com/rhasspy/espeak-ng
+
+phonemes.json
+  Phoneme table from the Piper voice files.
+
+Voices are not included. DubDojo downloads them from https://huggingface.co/rhasspy/piper-voices
+  Denis and Dmitri: CC0 dataset. Lada: Apache 2.0 dataset.
+
+See LICENSE-piper-phonemize.txt, LICENSE-uni-algo.txt and NOTICE-onnxruntime.txt
+for additional notices. The upstream WASM build recipe and source revisions
+are documented in docs/licensing.md in the DubDojo source archive.
