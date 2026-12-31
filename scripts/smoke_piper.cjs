@@ -119,6 +119,10 @@ withChrome(async ({ cdp, open, openPanel, panelUrl }) => {
   assert.equal(await video.run('v.muted'), true);
   await panel.run("$('stop').click()");
   await video.until('!v.muted', 'sound restored');
+  await panel.run("$('delete-voice').click()");
+  await panel.until("$('delete-voice').hidden&&!$('voice-download').hidden", 'voice deletion');
+  assert.equal(await panel.run("piper.downloaded('dubdojo:piper-denis')"), false);
+  assert.equal(await panel.run("piper.downloaded('dubdojo:piper-lada')"), true);
   console.log(JSON.stringify(report));
   assert.ok(report.voiceGaps[1] < 600, 'the phrase after a long one starts at once');
   assert.ok(

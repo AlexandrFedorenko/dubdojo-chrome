@@ -3,7 +3,13 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
-function harness({ udemy = false, site = false, resources = [], fetchCaption } = {}) {
+function harness({
+  udemy = false,
+  site = false,
+  resources = [],
+  fetchCaption,
+  transcriptLanguage = 'en',
+} = {}) {
   const messages = [],
     handlers = {},
     intervals = [];
@@ -39,6 +45,9 @@ function harness({ udemy = false, site = false, resources = [], fetchCaption } =
       this.shadow = new Node();
       return this.shadow;
     }
+    removeAttribute(name) {
+      delete this.attributes[name];
+    }
     setAttribute(key, value) {
       this.attributes[key] = value;
     }
@@ -72,6 +81,7 @@ function harness({ udemy = false, site = false, resources = [], fetchCaption } =
     currentTime: 10,
     muted: false,
     plays: 0,
+    playbackRate: 1,
     addEventListener(name, fn) {
       handlers[name] = fn;
     },
@@ -100,6 +110,7 @@ function harness({ udemy = false, site = false, resources = [], fetchCaption } =
     highlighted = null,
     players = [video],
     frames = [];
+  const elements = {};
   video.isConnected = true;
   video.getAttribute = () => null;
   const captionWindow = ({ text, rolling = false, lang = null, notice = false }) => ({
@@ -114,7 +125,8 @@ function harness({ udemy = false, site = false, resources = [], fetchCaption } =
       fullscreenElement: null,
       createElement: () => new Node(),
       querySelector: (selector) =>
-        selector === (udemy ? 'video' : '#movie_player video')
+        elements[selector] ??
+        (selector === (udemy ? 'video' : '#movie_player video')
           ? hasVideo
             ? video
             : null
@@ -128,7 +140,7 @@ function harness({ udemy = false, site = false, resources = [], fetchCaption } =
                 ? ad
                   ? {}
                   : null
-                : null,
+                : null),
       querySelectorAll: (selector) =>
         selector === 'video'
           ? players
@@ -145,6 +157,12 @@ function harness({ udemy = false, site = false, resources = [], fetchCaption } =
     };
   let listener, onConnect;
   const chrome = {
+    i18n: {
+      detectLanguage: async () => ({
+        isReliable: true,
+        languages: [{ language: transcriptLanguage, percentage: 99 }],
+      }),
+    },
     runtime: {
       id: 'self',
       getURL: (f) => f,
@@ -201,7 +219,8 @@ function harness({ udemy = false, site = false, resources = [], fetchCaption } =
     URLSearchParams,
     AbortController,
     TextDecoder,
-    fetch: fetchCaption,
+    // The overlay font is not needed in these tests.
+    fetch: (url, options) => (options ? fetchCaption(url, options) : new Promise(() => {})),
     performance: { getEntriesByType: () => resources.map((name) => ({ name })) },
     Date: { now: () => clock },
     setInterval: (fn) => {
@@ -252,8 +271,10 @@ function harness({ udemy = false, site = false, resources = [], fetchCaption } =
     messages,
     send,
     location,
+    elements,
     setTimedTranscript,
     panelPort,
+    setPath: (search) => (location.search = search),
     setVideo: (present) => (hasVideo = present),
     setAd: (value) => {
       ad = value;
@@ -321,7 +342,6 @@ test('dropping the overlay pins it relative to the viewport and publishes its lo
 test('voice playback, stop and old session messages preserve the original audio', () => {
   const h = harness();
   h.send({ type: 'DD_START', voice: true });
-  assert.equal(h.video.paused, true);
   assert.equal(h.video.muted, true);
   const seq = h.messages.find((m) => m.type === 'DD_CUE').seq;
   assert.equal(h.send({ type: 'DD_RESULT', seq, text: 'Привет' }).accepted, true);
@@ -330,7 +350,7 @@ test('voice playback, stop and old session messages preserve the original audio'
   assert.equal(h.video.plays, 0);
   h.send({ type: 'DD_STOP' });
   assert.equal(h.video.muted, false);
-  assert.equal(h.video.plays, 1);
+  assert.equal(h.video.paused, false);
 });
 
 test('missing heartbeat restores audio and the pause owned by the extension', () => {
@@ -363,25 +383,48 @@ test('a caption gap invalidates a late translation', () => {
   assert.equal(h.send({ type: 'DD_RESULT', seq, text: 'Late' }).accepted, false);
 });
 
-test('finish events from an old lesson never resume current playback', () => {
+test('finish events from an old lesson never change current playback', () => {
   const h = harness();
   h.send({ type: 'DD_START', voice: true });
-  const seq = h.messages.find((m) => m.type === 'DD_CUE').seq;
+  const { seq } = h.messages.find((m) => m.type === 'DD_CUE');
+  for (const text of ['Second line.', 'Third line.']) {
+    h.setCaption(text);
+    h.scan();
+  }
+  assert.equal(frozen(h), true);
   h.send({ type: 'DD_FINISH', session: 'old', seq });
-  assert.equal(h.video.plays, 0);
+  assert.equal(frozen(h), true);
   h.send({ type: 'DD_FINISH', seq });
-  assert.equal(h.video.plays, 1);
+  assert.equal(frozen(h), false);
+  assert.equal(h.video.plays, 0);
 });
 
-test('seeking cancels the old phrase and does not autoplay the changed position', () => {
+test('live lines wait for the voice in order while the video only slows down', () => {
   const h = harness();
   h.send({ type: 'DD_START', voice: true });
-  const seq = h.messages.find((m) => m.type === 'DD_CUE').seq;
+  h.setCaption('Second line.');
+  h.scan();
+  assert.equal(cues(h).length, 1);
+  assert.equal(h.video.playbackRate, 0.75);
+  h.setCaption('Third line.');
+  h.scan();
+  assert.equal(frozen(h), true);
+  h.send({ type: 'DD_FINISH', seq: cues(h)[0].seq });
+  assert.equal(cues(h)[1].text, 'Second line.');
+  assert.equal(h.video.playbackRate, 0.75);
+  h.send({ type: 'DD_FINISH', seq: cues(h)[1].seq });
+  assert.equal(cues(h)[2].text, 'Third line.');
+  assert.equal(h.video.playbackRate, 1);
+});
+
+test('seeking cancels the old phrase and never presses play for the user', () => {
+  const h = harness();
+  h.send({ type: 'DD_START', voice: true });
+  const { seq } = h.messages.find((m) => m.type === 'DD_CUE');
   h.video.currentTime = 50;
   h.setCaption(null);
   h.video.paused = true;
   h.event('seeking');
-  assert.equal(h.video.plays, 0);
   assert.equal(h.send({ type: 'DD_RESULT', seq, text: 'Old' }).accepted, false);
   h.send({ type: 'DD_STOP' });
   assert.equal(h.video.plays, 0);
@@ -412,14 +455,14 @@ test('caption preferences apply on start and can change without restarting playb
   assert.equal(h.video.plays, 0);
 });
 
-test('repeat pauses only the current voice cue and rejects stale or stopped requests', () => {
+test('repeat holds only the current voice cue and rejects stale or stopped requests', () => {
   const h = harness();
   h.send({ type: 'DD_START', voice: true });
   const seq = h.messages.find((m) => m.type === 'DD_CUE').seq;
   h.send({ type: 'DD_FINISH', seq });
   assert.equal(h.video.paused, false);
   assert.equal(h.send({ type: 'DD_REPLAY', seq }).accepted, true);
-  assert.equal(h.video.paused, true);
+  assert.equal(frozen(h), true);
   h.video.currentTime = 20;
   h.setCaption(null);
   h.event('seeking');
@@ -499,7 +542,7 @@ test('stopping clears detached subtitle text before the next session', () => {
   const h = harness();
   h.send({ type: 'DD_START' });
   const host = h.body.children.at(-1);
-  const copy = host.shadow.children[1].children[0];
+  const copy = host.shadow.children.at(-1).children[0];
   assert.equal(copy.children[0].textContent, 'Hello');
   h.send({ type: 'DD_STOP' });
   assert.deepEqual(
@@ -532,7 +575,7 @@ test('live voice waits for the first readable cue before ducking nonzero origina
   h.setCaption('Hello');
   h.scan();
   assert.equal(h.video.volume, 0.21);
-  assert.equal(h.video.paused, true);
+  assert.equal(h.video.paused, false);
   h.send({ type: 'DD_STOP' });
   assert.equal(h.video.volume, 0.7);
   assert.equal(h.video.paused, false);
@@ -560,10 +603,11 @@ test('a live paused video never triggers new speech while scrubbing', () => {
   );
   assert.equal(h.video.plays, 0);
   h.video.paused = false;
+  h.advance(400);
   h.event('play');
   h.scan();
   assert.equal(h.messages.filter((m) => m.type === 'DD_CUE').length, 1);
-  assert.equal(h.video.paused, true);
+  assert.equal(h.video.paused, false);
 });
 
 test('pausing live text keeps a pending translation valid', () => {
@@ -637,11 +681,12 @@ test('an imported file drives prepared and live playback without player captions
   live.setCaption('Player text');
   live.video.currentTime = 4;
   live.send({ type: 'DD_START', voice: true, track });
+  live.send({ type: 'DD_READY', starts: [3] });
   assert.equal(live.messages.find((m) => m.type === 'DD_CUE').text, 'Imported caption.');
   assert.equal(live.video.paused, false);
 });
 
-test('automatic captions are voiced as whole phrases with one pause each', () => {
+test('automatic captions are voiced as whole phrases without pauses', () => {
   const h = harness();
   h.setCaption(null);
   h.video.currentTime = 0;
@@ -658,7 +703,6 @@ test('automatic captions are voiced as whole phrases with one pause each', () =>
     h.scan();
     h.scan();
     if (spoken().length > finished) {
-      assert.equal(h.video.paused, true);
       h.scan();
       assert.equal(spoken().length, finished + 1);
       h.send({ type: 'DD_FINISH', seq: spoken().at(-1).seq });
@@ -670,7 +714,7 @@ test('automatic captions are voiced as whole phrases with one pause each', () =>
     spoken().map((m) => m.text),
     ['first we open the editor.', 'then we run the build and check that it works.'],
   );
-  assert.equal(h.video.plays, 2);
+  assert.equal(h.video.plays, 0);
 });
 
 test('a finished automatic phrase stays visible until the next one is complete', () => {
@@ -706,13 +750,13 @@ test('player notices and captions in another language are never translated', () 
 });
 
 const settled = () => new Promise((resolve) => setImmediate(resolve));
-test('Udemy captions are voiced with one pause per line and restored audio', () => {
+test('Udemy captions are voiced without pauses and restored audio', () => {
   const h = harness({ udemy: true });
   h.setCaption('Open the console.');
   h.send({ type: 'DD_START', voice: true });
   const first = h.messages.find((m) => m.type === 'DD_CUE');
   assert.equal(first.text, 'Open the console.');
-  assert.equal(h.video.paused, true);
+  assert.equal(h.video.paused, false);
   assert.equal(h.video.muted, true);
   h.scan();
   assert.equal(h.messages.filter((m) => m.type === 'DD_CUE').length, 1);
@@ -927,7 +971,6 @@ test('with several videos only the chosen one is used, and a changed source stop
   assert.equal(h.video.muted, false);
   assert.equal(h.send({ type: 'DD_SELECT_PLAYER', index: 1 }).ok, true);
   assert.equal(h.messages.find((m) => m.type === 'DD_CUE').text, 'Native line');
-  assert.equal(h.video.paused, true);
   h.video.currentSrc = 'blob:b';
   h.scan();
   assert.equal(h.messages.at(-1).type, 'DD_SYNC_FAILED');
@@ -977,15 +1020,31 @@ const plannedTrack = {
     { start: 30, end: 33, text: 'Last line.' },
   ],
 };
+// The picture stands still while the player keeps playing, so its button does not change.
+const frozen = (h) => !h.video.paused && h.video.playbackRate === 0;
+const makeReady = (h, ...starts) => h.send({ type: 'DD_READY', starts });
+const progressOf = (h) =>
+  h.body.children
+    .at(-1)
+    .shadow.children.at(-1)
+    .children.find((node) => node.className === 'progress');
 const cues = (h) => h.messages.filter((message) => message.type === 'DD_CUE');
 test('voice-over with timestamps keeps the video playing and sends the next lines ahead', () => {
   const h = harness();
   h.setCaption('');
   h.send({ type: 'DD_START', voice: true, track: plannedTrack });
+  makeReady(h, 10, 13, 16, 30);
   assert.equal(cues(h).length, 1);
   assert.equal(h.video.paused, false);
   assert.equal(h.video.muted, true);
-  assert.deepEqual([...cues(h)[0].ahead], ['Second line.', 'Third line.']);
+  assert.equal(
+    h.messages
+      .filter((m) => m.type === 'DD_AHEAD')
+      .at(-1)
+      .lines.map(({ text }) => text)
+      .join(),
+    'Second line.,Third line.,Last line.',
+  );
   // The voice finishes in time, so the video never stops.
   h.video.currentTime = 12.5;
   h.send({ type: 'DD_FINISH', seq: cues(h)[0].seq });
@@ -997,33 +1056,78 @@ test('voice-over with timestamps keeps the video playing and sends the next line
   assert.equal(h.video.paused, false);
   assert.equal(h.video.plays, 0);
 });
-test('the video waits at the next line only while the voice is behind', () => {
+test('the video waits once for a late voice, not at every line', () => {
   const h = harness();
   h.setCaption('');
   h.send({ type: 'DD_START', voice: true, track: plannedTrack });
-  h.video.currentTime = 13.1;
+  makeReady(h, 10, 13, 16, 30);
+  h.video.currentTime = 16;
   h.scan();
-  assert.equal(h.video.paused, true);
-  assert.equal(cues(h).length, 1);
+  assert.equal(frozen(h), false);
+  h.video.currentTime = 18.2;
+  h.scan();
+  assert.equal(frozen(h), true);
+  assert.equal(progressOf(h).children[0].textContent, 'Голос догоняет видео…');
+  // The second phrase is read while the picture stands, then both go on together.
   h.send({ type: 'DD_FINISH', seq: cues(h)[0].seq });
-  assert.equal(h.video.paused, false);
   assert.equal(cues(h)[1].text, 'Second line.');
-  // The user's own pause stops the voice, and the line is read again afterwards.
-  h.video.pause();
-  assert.equal(h.messages.at(-1).type, 'DD_RESET');
+  assert.equal(frozen(h), true);
   h.send({ type: 'DD_FINISH', seq: cues(h)[1].seq });
-  assert.equal(h.video.paused, true);
+  assert.equal(cues(h)[2].text, 'Third line.');
+  h.send({ type: 'DD_FINISH', seq: cues(h)[2].seq });
+  assert.equal(frozen(h), false);
+  assert.equal(h.video.plays, 0);
+});
+test('a pause by the user during a wait stops the voice too', () => {
+  const h = harness();
+  h.setCaption('');
+  h.send({ type: 'DD_START', voice: true, track: plannedTrack });
+  makeReady(h, 10, 13, 16, 30);
+  h.video.currentTime = 18.2;
+  h.scan();
+  assert.equal(frozen(h), true);
+  h.video.pause();
+  assert.equal(h.video.playbackRate, 1);
+  assert.equal(h.messages.at(-1).type, 'DD_RESET');
+  const count = cues(h).length;
+  h.scan();
+  assert.equal(cues(h).length, count);
   h.video.play();
-  assert.equal(cues(h)[2].text, 'Second line.');
+  assert.equal(cues(h).length, count + 1);
+});
+test('the original stays silent while the next video connects', () => {
+  const h = harness();
+  h.send({ type: 'DD_START', voice: true });
+  assert.equal(h.video.muted, true);
+  h.setPath('?v=ABCDEFGHIJK');
+  h.scan();
+  assert.equal(h.messages.find((m) => m.type === 'DD_SYNC_FAILED').changed, true);
+  h.send({ type: 'DD_STOP', resume: false });
+  assert.equal(h.video.muted, true);
+  h.send({ type: 'DD_START', voice: true });
+  assert.equal(h.video.muted, true);
+  h.send({ type: 'DD_STOP' });
+  assert.equal(h.video.muted, false);
 });
 test('seeking drops the spoken line and continues from the new position', () => {
   const h = harness();
   h.setCaption('');
   h.send({ type: 'DD_START', voice: true, track: plannedTrack });
+  makeReady(h, 10, 13, 16, 30);
   h.video.currentTime = 30.5;
-  h.event('seeking');
+  const before = cues(h).length;
+  // Fast steps through the video stay silent.
+  for (const time of [13.5, 16.5, 30.5]) {
+    h.video.currentTime = time;
+    h.event('seeking');
+    h.advance(200);
+    h.scan();
+  }
+  assert.equal(cues(h).length, before);
+  h.advance(400);
+  h.scan();
+  makeReady(h, 30);
   assert.equal(cues(h).at(-1).text, 'Last line.');
-  assert.deepEqual([...cues(h).at(-1).ahead], []);
   assert.equal(h.video.paused, false);
 });
 test('the last line is heard to the end before the video finishes', () => {
@@ -1032,17 +1136,16 @@ test('the last line is heard to the end before the video finishes', () => {
   h.video.currentTime = 31;
   h.video.duration = 33;
   h.send({ type: 'DD_START', voice: true, track: plannedTrack });
+  makeReady(h, 30);
   h.video.currentTime = 32.6;
   h.scan();
-  assert.equal(h.video.paused, true);
+  assert.equal(frozen(h), true);
   h.send({ type: 'DD_FINISH', seq: cues(h)[0].seq });
-  assert.equal(h.video.paused, false);
+  assert.equal(frozen(h), false);
 });
-test('opening the YouTube transcript during voice-over switches to phrases prepared ahead', () => {
+test('opening the YouTube transcript during voice-over switches to phrases prepared ahead', async () => {
   const h = harness();
   h.send({ type: 'DD_START', voice: true });
-  assert.equal(cues(h)[0].ahead, undefined);
-  assert.equal(h.video.paused, true);
   h.setTimedTranscript([
     ['0:05', 'Hello'],
     ['0:20', 'Next line.'],
@@ -1052,15 +1155,17 @@ test('opening the YouTube transcript during voice-over switches to phrases prepa
   h.send({ type: 'DD_PING' });
   h.send({ type: 'DD_FINISH', seq: cues(h)[0].seq });
   h.scan();
+  await settled();
+  h.scan();
   assert.equal(cues(h).length, 1);
+  makeReady(h, 20);
   h.video.currentTime = 20.2;
   h.scan();
   assert.equal(cues(h)[1].text, 'Next line.');
-  assert.deepEqual([...cues(h)[1].ahead], ['The end.']);
   assert.equal(h.video.paused, false);
 });
 
-test('replay survives a timed transcript arriving after a live caption', () => {
+test('replay survives a timed transcript arriving after a live caption', async () => {
   const h = harness();
   h.send({ type: 'DD_START', voice: true });
   const { seq } = h.messages.find((m) => m.type === 'DD_CUE');
@@ -1072,12 +1177,289 @@ test('replay survives a timed transcript arriving after a live caption', () => {
   ]);
   h.advance(2500);
   h.scan();
+  await settled();
   assert.equal(h.send({ type: 'DD_REPLAY', seq }).accepted, true);
   h.scan();
-  assert.equal(h.video.paused, true);
+  assert.equal(frozen(h), true);
   h.send({ type: 'DD_FINISH', seq });
-  assert.equal(h.video.paused, false);
+  assert.equal(frozen(h), false);
+  makeReady(h, 0, 10, 88);
   h.video.currentTime = 88;
   h.scan();
   assert.equal(h.messages.filter((m) => m.type === 'DD_CUE').at(-1).text, 'Last.');
+});
+
+test('the original stays silent when the player reloads and turns the sound on without an event', () => {
+  const h = harness();
+  h.setCaption('');
+  h.send({ type: 'DD_START', voice: true, track: plannedTrack });
+  h.video.muted = false;
+  h.event('playing');
+  assert.equal(h.video.muted, true);
+  h.video.muted = false;
+  h.event('timeupdate');
+  assert.equal(h.video.muted, true);
+  h.video.muted = false;
+  h.scan();
+  assert.equal(h.video.muted, true);
+  h.send({ type: 'DD_STOP' });
+  assert.equal(h.video.muted, false);
+});
+
+test('a reloaded player gets the chosen original volume again', () => {
+  const h = harness();
+  h.setCaption('');
+  h.video.volume = 0.8;
+  h.send({ type: 'DD_START', voice: true, originalLevel: 0.5, track: plannedTrack });
+  makeReady(h, 10, 13, 16, 30);
+  assert.equal(h.video.volume, 0.4);
+  h.video.volume = 0.8;
+  h.event('loadedmetadata');
+  assert.equal(h.video.volume, 0.4);
+  h.send({ type: 'DD_STOP' });
+  assert.equal(h.video.volume, 0.8);
+});
+
+const transcriptButton = 'ytd-video-description-transcript-section-renderer button';
+const captionsButton = (h) => {
+  const attributes = { 'aria-pressed': 'false' };
+  h.elements['#movie_player .ytp-subtitles-button'] = {
+    getAttribute: (name) => attributes[name],
+    getClientRects: () => [1],
+    click: () => (attributes['aria-pressed'] = String(attributes['aria-pressed'] !== 'true')),
+  };
+  return attributes;
+};
+const shownLines = [
+  ['0:05', 'Hello there.'],
+  ['0:20', 'Next line.'],
+  ['1:10', 'The end.'],
+];
+test('voice-over opens the YouTube transcript itself and never stops on the first phrase', async () => {
+  const h = harness();
+  let opened = 0;
+  h.elements[transcriptButton] = { click: () => opened++ };
+  const captions = captionsButton(h);
+  h.send({ type: 'DD_START', voice: true });
+  // Captions on screen wait while the transcript is loading.
+  assert.equal(opened, 1);
+  assert.equal(cues(h).length, 0);
+  h.setTimedTranscript(shownLines);
+  h.advance(300);
+  h.scan();
+  await settled();
+  makeReady(h, ...h.messages.find((m) => m.type === 'DD_AHEAD').lines.map(({ start }) => start));
+  assert.equal(cues(h)[0].text, 'Hello there.');
+  assert.equal(h.video.paused, false);
+  assert.equal(opened, 1);
+  assert.equal(captions['aria-pressed'], 'false');
+});
+test('without a transcript the captions are turned on and restored afterwards', () => {
+  const h = harness();
+  h.elements[transcriptButton] = { click() {} };
+  const captions = captionsButton(h);
+  h.send({ type: 'DD_START', voice: true });
+  assert.equal(cues(h).length, 0);
+  h.advance(5100);
+  h.scan();
+  assert.equal(captions['aria-pressed'], 'true');
+  assert.equal(cues(h)[0].text, 'Hello');
+  h.send({ type: 'DD_STOP' });
+  assert.equal(captions['aria-pressed'], 'false');
+});
+test('a transcript in another language is ignored in favour of the captions on screen', async () => {
+  const h = harness({ transcriptLanguage: 'uk' });
+  h.elements[transcriptButton] = { click() {} };
+  h.setTimedTranscript(shownLines);
+  h.send({ type: 'DD_START', voice: true });
+  await settled();
+  h.scan();
+  assert.equal(cues(h)[0].text, 'Hello');
+  assert.equal(cues(h)[0].ahead, undefined);
+});
+
+test('the start waits once for several phrases and shows progress', () => {
+  const h = harness();
+  h.setCaption('');
+  h.send({ type: 'DD_START', voice: true, track: plannedTrack });
+  assert.equal(cues(h).length, 0);
+  const { lines } = h.messages.find((m) => m.type === 'DD_AHEAD');
+  assert.equal(lines.map(({ text }) => text).join(), 'First line.,Second line.,Third line.,Last line.');
+  h.advance(400);
+  h.scan();
+  const progress = progressOf(h);
+  assert.equal(frozen(h), true);
+  assert.equal(h.video.plays, 0);
+  assert.equal(progress.hidden, false);
+  const first = Number(progress.attributes['aria-valuenow']);
+  makeReady(h, 10);
+  const second = Number(progress.attributes['aria-valuenow']);
+  assert.ok(second > first && second < 100);
+  assert.equal(frozen(h), true);
+  makeReady(h, 13, 16);
+  assert.equal(frozen(h), false);
+  assert.equal(h.video.playbackRate, 1);
+  assert.equal(progress.hidden, true);
+  assert.equal(cues(h).length, 1);
+});
+
+test('a pause by the user does not stop the preparation of the next phrases', () => {
+  const h = harness();
+  h.setCaption('');
+  h.send({ type: 'DD_START', voice: true, track: plannedTrack });
+  makeReady(h, 10, 13, 16);
+  h.video.pause();
+  const lists = () => h.messages.filter((m) => m.type === 'DD_AHEAD').length;
+  const before = lists();
+  h.video.play();
+  h.scan();
+  assert.equal(lists(), before + 1);
+});
+
+test('a slow computer starts with the first phrase after six seconds', () => {
+  const h = harness();
+  h.setCaption('');
+  h.send({ type: 'DD_START', voice: true, track: plannedTrack });
+  h.advance(6100);
+  h.scan();
+  assert.equal(frozen(h), true);
+  makeReady(h, 10);
+  assert.equal(frozen(h), false);
+  assert.equal(cues(h).length, 1);
+});
+test('seeking while the video waits prepares the new place', () => {
+  const h = harness();
+  h.setCaption('');
+  h.send({ type: 'DD_START', voice: true, track: plannedTrack });
+  h.advance(400);
+  h.scan();
+  assert.equal(frozen(h), true);
+  h.video.currentTime = 30.5;
+  h.event('seeking');
+  // The picture stops at once, so no phrase passes before its translation.
+  assert.equal(frozen(h), true);
+  assert.equal(progressOf(h).hidden, true);
+  h.advance(400);
+  h.scan();
+  h.advance(400);
+  h.scan();
+  assert.equal(frozen(h), true);
+  assert.equal(
+    h.messages
+      .filter((m) => m.type === 'DD_AHEAD')
+      .at(-1)
+      .lines.map(({ text }) => text)
+      .join(),
+    'Last line.',
+  );
+  makeReady(h, 30);
+  assert.equal(frozen(h), false);
+  assert.equal(cues(h).at(-1).text, 'Last line.');
+});
+test('a speed chosen by the user is kept through waits', () => {
+  const h = harness();
+  h.setCaption('');
+  h.video.playbackRate = 1.5;
+  h.send({ type: 'DD_START', voice: true, track: plannedTrack });
+  h.advance(400);
+  h.scan();
+  assert.equal(frozen(h), true);
+  h.video.playbackRate = 1.25;
+  h.event('ratechange');
+  assert.equal(frozen(h), true);
+  makeReady(h, 10, 13, 16);
+  assert.equal(h.video.playbackRate, 1.25);
+  h.send({ type: 'DD_STOP' });
+  assert.equal(h.video.playbackRate, 1.25);
+});
+
+test('a late voice slows the picture instead of stopping it', () => {
+  const h = harness();
+  h.setCaption('');
+  h.send({ type: 'DD_START', voice: true, track: plannedTrack });
+  makeReady(h, 10, 13, 16, 30);
+  h.send({ type: 'DD_SPEAKING', seq: cues(h)[0].seq, seconds: 3.5 });
+  h.scan();
+  assert.equal(h.video.playbackRate, 0.85);
+  h.send({ type: 'DD_FINISH', seq: cues(h)[0].seq });
+  h.scan();
+  assert.equal(h.video.playbackRate, 1);
+});
+
+test('a waiting video goes on when the voice reaches the same place in the phrase', () => {
+  const h = harness();
+  h.setCaption('');
+  const track = {
+    cues: [
+      { start: 10, end: 12, text: 'First line.' },
+      { start: 12, end: 27, text: 'Second line.' },
+      { start: 27, end: 35, text: 'Third line.' },
+    ],
+  };
+  h.send({ type: 'DD_START', voice: true, track });
+  makeReady(h, 10, 12, 27);
+  h.send({ type: 'DD_SPEAKING', seq: cues(h)[0].seq, seconds: 7 });
+  h.video.currentTime = 17.2;
+  h.scan();
+  assert.equal(frozen(h), true);
+  h.send({ type: 'DD_FINISH', seq: cues(h)[0].seq });
+  h.send({ type: 'DD_SPEAKING', seq: cues(h)[1].seq, seconds: 15 });
+  h.advance(3000);
+  h.scan();
+  assert.equal(frozen(h), true);
+  h.advance(2400);
+  h.scan();
+  assert.equal(frozen(h), false);
+});
+
+test('seeking to a silent place does not hold the video', () => {
+  const h = harness();
+  h.setCaption('');
+  h.send({ type: 'DD_START', voice: true, track: plannedTrack });
+  h.video.currentTime = 25;
+  h.event('seeking');
+  assert.equal(frozen(h), true);
+  h.advance(400);
+  h.scan();
+  assert.equal(frozen(h), false);
+});
+
+test('the next video waits for the panel and starts by itself after six seconds', () => {
+  const h = harness();
+  h.setCaption('');
+  h.send({ type: 'DD_START', voice: true });
+  h.setPath('?v=ABCDEFGHIJK');
+  h.scan();
+  assert.equal(h.messages.at(-1).changed, true);
+  h.scan();
+  assert.equal(frozen(h), true);
+  h.setAd(true);
+  h.scan();
+  assert.equal(frozen(h), false);
+  h.setAd(false);
+  h.scan();
+  assert.equal(frozen(h), true);
+  h.advance(6100);
+  h.scan();
+  assert.equal(frozen(h), false);
+});
+
+test('sound labels are neither translated nor spoken in voice-over', () => {
+  const h = harness();
+  h.setCaption('');
+  const track = {
+    cues: [
+      { start: 10, end: 12, text: '[laughter]' },
+      { start: 12, end: 15, text: '[Music] Open items[0].' },
+    ],
+  };
+  h.send({ type: 'DD_START', voice: true, track });
+  assert.deepEqual(
+    Array.from(h.messages.find((m) => m.type === 'DD_AHEAD').lines, ({ text }) => text),
+    ['Open items[0].'],
+  );
+  const live = harness({ udemy: true });
+  live.setCaption('[laughter]');
+  live.send({ type: 'DD_START', voice: true });
+  assert.equal(cues(live).length, 0);
 });

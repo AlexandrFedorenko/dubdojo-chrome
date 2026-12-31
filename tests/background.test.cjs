@@ -15,8 +15,10 @@ function event() {
     },
   };
 }
-function harness() {
-  const sent = [],
+function harness({ uiLanguage = 'en-US' } = {}) {
+  const stored = [],
+    opened = [],
+    sent = [],
     spoken = [],
     timers = new Map();
   let timerId = 0,
@@ -25,17 +27,20 @@ function harness() {
     execute = async () => [{ frameId: 0, documentId: 'main' }],
     query = async () => [{ id: 7, url: 'https://www.youtube.com/watch?v=abcdefghijk', title: 'Lesson' }];
   const chrome = {
-    storage: { local: { setAccessLevel: async () => {} } },
+    storage: { local: { setAccessLevel: async () => {}, set: async (value) => stored.push(value) } },
+    i18n: { getUILanguage: () => uiLanguage },
     runtime: {
       id: 'self',
       getURL: (file) => 'chrome-extension://self/' + file,
       onConnect: event(),
       onMessage: event(),
+      onInstalled: event(),
       lastError: null,
     },
     action: { onClicked: event() },
     sidePanel: { open: async () => {} },
     tabs: {
+      create: async ({ url }) => opened.push(url),
       query: (...a) => query(...a),
       onRemoved: event(),
       sendMessage: async (id, msg) => {
@@ -88,6 +93,8 @@ function harness() {
     chrome.runtime.onMessage.emit(msg, { documentId, id: 'self', tab: { id: 7 }, frameId: 0 });
   return {
     chrome,
+    stored,
+    opened,
     sent,
     spoken,
     timers,
@@ -106,6 +113,18 @@ async function connect(h, p) {
   await turn();
   return p.messages.find((m) => m.type === 'CONNECTED').session;
 }
+test('a new installation opens the guide and an update changes nothing', async () => {
+  const h = harness({ uiLanguage: 'uk' });
+  h.chrome.runtime.onInstalled.emit({ reason: 'update', previousVersion: '1.0.3' });
+  assert.equal(h.stored.length + h.opened.length, 0);
+  h.chrome.runtime.onInstalled.emit({ reason: 'install' });
+  assert.deepEqual({ ...h.stored[0] }, { firstRun: true, targetLanguage: 'uk' });
+  assert.deepEqual(h.opened, ['chrome-extension://self/welcome.html']);
+  const other = harness();
+  other.chrome.runtime.onInstalled.emit({ reason: 'install' });
+  assert.deepEqual({ ...other.stored[0] }, { firstRun: true });
+});
+
 test('reconnected panel releases only the interrupted tab session before confirming the channel', async () => {
   const h = harness(),
     p = h.panel();
@@ -464,8 +483,13 @@ test('Piper phrases are played by the panel and resume the video only for the cu
   assert.equal(speak.text, 'Привет');
   assert.equal(speak.rate, 0.9);
   assert.equal(h.spoken.length, 0);
+  p.send({ type: 'SPEAKING', id: 'old' });
   p.send({ type: 'SPOKEN', id: 'old' });
   await turn();
+  assert.ok(!h.sent.some((m) => m.type === 'DD_SPEAKING'));
+  p.send({ type: 'SPEAKING', id: speak.id });
+  await turn();
+  assert.equal(h.sent.at(-1).type, 'DD_SPEAKING');
   assert.equal(
     h.sent.some((m) => m.type === 'DD_FINISH'),
     false,

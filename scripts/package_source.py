@@ -26,16 +26,24 @@ SOURCES = {
 }
 
 EXTRA = """
-.gitattributes .gitignore .prettierrc.json .github/workflows/check.yml PLAN.md package.json
+.gitignore .prettierrc.json .github/workflows/check.yml PLAN.md package.json
 docs/screenshots/live-translation.png docs/screenshots/prepared-subtitles.png
 docs/architecture.md docs/design.md docs/platform-testing.md docs/store-release.md docs/store-tile.html
 docs/translation-quality.md docs/verification.md docs/store-assets/tile.png
 docs/store-assets/01-translated-captions.png docs/store-assets/02-voice-over.png
 docs/store-assets/03-bilingual-transcript.png docs/store-assets/04-caption-style.png
+docs/store-assets/ru/01-translated-captions.png
+docs/store-assets/ru/02-voice-over.png
+docs/store-assets/ru/03-bilingual-transcript.png
+docs/store-assets/ru/04-caption-style.png
+docs/store-assets/uk/01-translated-captions.png
+docs/store-assets/uk/02-voice-over.png
+docs/store-assets/uk/03-bilingual-transcript.png
+docs/store-assets/uk/04-caption-style.png
 preview/caption-fixture.html preview/cases.js preview/index.html preview/preview.js
 scripts/check.cjs scripts/chrome.cjs scripts/package_extension.py scripts/package_source.py scripts/probe_sites.cjs
 scripts/serve_extension_preview.py scripts/smoke_panel.cjs scripts/smoke_piper.cjs
-scripts/smoke_sites.cjs scripts/smoke_youtube.cjs scripts/store_materials.py scripts/verify_release.py
+scripts/smoke_sites.cjs scripts/smoke_youtube.cjs scripts/store_screenshots.cjs scripts/store_materials.py scripts/verify_release.py
 tests/panel-channel.test.cjs tests/background.test.cjs tests/content.test.cjs tests/core.test.cjs tests/lesson.test.cjs
 tests/panel.test.cjs tests/piper.test.cjs
 """.split()

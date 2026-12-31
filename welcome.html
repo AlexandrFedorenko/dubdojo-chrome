@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DubDojo</title>
+  <link rel="stylesheet" href="styles/panel.css">
+</head>
+<body class="welcome" hidden>
+  <header class="brand"><img src="assets/mark.svg" alt=""><span>DubDojo</span></header>
+  <main>
+    <section class="welcome-text">
+      <h1>Смотрите видео на своём языке</h1>
+      <div id="intro">
+        <p class="lead">DubDojo переведёт субтитры и прочитает перевод вслух. Бесплатно и без регистрации.</p>
+        <button id="open-panel" class="primary" type="button">Открыть DubDojo</button>
+        <p class="hint">Работает на YouTube, Udemy и Coursera.</p>
+      </div>
+      <div id="next-step" role="status" hidden>
+        <p id="next-text" class="lead">Панель открыта. Теперь откройте видео и нажмите значок DubDojo рядом с адресной строкой.</p>
+        <a id="next-link" class="primary" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Перейти на YouTube</a>
+        <p class="hint">Не видите значок? Нажмите на пазл рядом с адресной строкой и закрепите DubDojo.</p>
+      </div>
+    </section>
+    <img id="demo" class="demo" width="1200" height="696" alt="">
+  </main>
+  <footer><a href="https://agendojo.com/" target="_blank" rel="noopener noreferrer">Разработано Agendojo</a></footer>
+  <script src="locale.js"></script>
+  <script src="welcome.js"></script>
+</body>
+</html>

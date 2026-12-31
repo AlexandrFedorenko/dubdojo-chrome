@@ -1,8 +1,8 @@
 # DubDojo Privacy Policy
 
-Version 1.0.3, December 18, 2026.
+Version 1.0.4, December 31, 2026.
 
-DubDojo translates English video captions into Russian or Ukrainian and can read the translation aloud. It runs only in the video tab where you click its icon, on YouTube, Udemy or another site with an HTML5 video. There it reads the video address and title, the captions shown in the player, the transcript if you open it, and the player state. During voice-over it can pause the video and change its volume. It does not record your microphone or the video's audio.
+DubDojo translates video captions between the languages you choose and can read the translation aloud. It runs only in the video tab where you click its icon, on YouTube, Udemy or another site with an HTML5 video. There it reads the video address and title, the captions shown in the player, the transcript, and the player state. After you start translating, it can open the video transcript, turn captions on and choose their language. During voice-over it can slow down or briefly hold the video and change its volume. It does not record your microphone or the video's audio.
 
 Translation uses Chrome's built-in Translator API on your device. Chrome may download a language pack the first time. Caption language detection also uses a Chrome function on your device. Speech uses system voices that Chrome reports as local, or a Piper voice that runs inside the extension. DubDojo downloads a Piper voice once from huggingface.co when you first preview it or start voice-over with it. This request carries no cookies and no caption text, but the server sees your IP address. On Udemy, DubDojo may read again the caption file that the lesson page already loaded from Udemy's server. This request carries no cookies. DubDojo does not send captions, files or viewing activity to the developer or to any third-party service.
 

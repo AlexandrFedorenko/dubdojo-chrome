@@ -8,8 +8,9 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = """
 LICENSE NOTICE.txt manifest.json
+_locales/en/messages.json _locales/ru/messages.json _locales/uk/messages.json
 background.js core.js lesson-core.js caption-sources.js content.js
-panel.html panel-channel.js panel.js voice-models.js piper.js
+panel.html panel-channel.js panel.js welcome.html welcome.js speech-samples.js voice-models.js piper.js
 transcript-panel.js lesson-preparation.js locale.js translation.js panel-help.js
 piper/LICENSE-piper-phonemize.txt piper/LICENSE-uni-algo.txt piper/NOTICE-onnxruntime.txt
 piper/worker.js piper/phonemes.json piper/piper_phonemize.js
@@ -18,6 +19,9 @@ piper/ort.wasm.min.js piper/ort-wasm-simd-threaded.mjs piper/ort-wasm-simd-threa
 piper/NOTICE.txt piper/LICENSE-GPL-3.0.txt piper/LICENSE-onnxruntime.txt
 assets/ChakraPetch-Bold.ttf assets/IBMPlexSans-Regular.ttf assets/IBMPlexSans-SemiBold.ttf
 assets/LICENSE-ChakraPetch assets/LICENSE-IBMPlex assets/icon128.png assets/icon32.png assets/mark.svg
+assets/welcome-en.webp assets/welcome-ru.webp assets/welcome-uk.webp
+samples/denis.m4a samples/dmitri.m4a samples/natasha.m4a samples/lada.m4a
+samples/tetiana.m4a samples/mykyta.m4a samples/oleksa.m4a
 styles/overlay-tokens.css styles/overlay.css styles/panel.css styles/tokens.css
 """.split()
 MANUAL_DOCS = [

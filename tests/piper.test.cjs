@@ -234,7 +234,7 @@ test('a stalled worker receives one job and keeps at most two pending phrases un
     jobs.push(h.piper.speak(String(i), denis, 1));
     await turns(1);
     assert.ok(h.piper.queue.length <= 2);
-    assert.ok(h.piper.clips.size <= 6);
+    assert.ok(h.piper.clips.size <= 16);
   }
   assert.equal(h.asked.length, 2);
   h.reply(h.asked[1]);
@@ -278,13 +278,11 @@ test('simulated 15 hours at one phrase per five seconds keeps a bounded clip cac
   };
   for (let i = 0; i < total; i++) {
     const speech = h.piper.speak(String(i), denis, 1);
-    const ahead = [];
-    for (let j = i + 1; j < Math.min(i + 3, total); j++) ahead.push(h.piper.prepare(String(j), denis, 1));
-    await Promise.all(ahead);
+    for (let j = i + 1; j < Math.min(i + 9, total); j++) await h.piper.prepare(String(j), denis, 1);
     await turns(1);
     h.sources.pop().onended();
     assert.equal(await speech, true);
-    assert.ok(h.piper.clips.size <= 6);
+    assert.ok(h.piper.clips.size <= 16);
     assert.equal(h.piper.queue.length, 0);
     assert.equal(h.piper.active, null);
   }
@@ -336,4 +334,29 @@ test('a voice download with no network progress times out and can be retried', a
   globalThis.fetch = async () => new Response('short');
   await assert.rejects(h.piper.download(denis), /с ошибкой/);
   assert.equal(h.stored.length, 0);
+});
+
+test('after a seek the loaded voice stays ready and waiting phrases are dropped', async () => {
+  const h = harness();
+  const first = h.piper.speak('Один', denis, 1);
+  await turns();
+  h.reply(h.asked[0], {});
+  await turns();
+  const waiting = h.piper.prepare('Два', denis, 1).catch((error) => error.name);
+  await turns();
+  h.piper.silence();
+  assert.equal(await waiting, 'AbortError');
+  h.reply(h.asked[1]);
+  assert.equal(await first, false);
+  let started = 0;
+  const next = h.piper.speak('Три', denis, 1, () => started++);
+  await turns();
+  assert.equal(h.workers, 1);
+  assert.equal(h.asked.filter(({ type }) => type === 'load').length, 1);
+  assert.equal(started, 0);
+  h.reply(h.asked.at(-1));
+  await turns();
+  assert.equal(started, 1);
+  h.sources.at(-1).onended();
+  assert.equal(await next, true);
 });

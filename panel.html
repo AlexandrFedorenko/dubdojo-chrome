@@ -19,14 +19,15 @@
       <details class="quick-start" id="quick-start">
         <summary data-help="Короткая инструкция по запуску перевода и озвучки.">Как пользоваться</summary>
         <ol class="hint">
-          <li>Откройте видео YouTube или урок Udemy, включите английские субтитры CC и нажмите значок DubDojo.</li>
-          <li>Выберите язык перевода и режим, затем нажмите «Начать перевод». При первом запуске Chrome скачает языковой пакет.</li>
-          <li>Для подготовленных субтитров откройте расшифровку. На YouTube она находится в описании видео, на Udemy — рядом с плеером.</li>
-          <li>На других сайтах попробуйте видео с английскими CC. Если они не читаются, загрузите свой файл SRT или VTT в настройках.</li>
+          <li>Откройте видео и нажмите значок DubDojo рядом с адресной строкой.</li>
+          <li>На YouTube, Udemy и Coursera субтитры включатся сами. На других сайтах включите CC в плеере.</li>
+          <li>Выберите язык видео, язык перевода и режим.</li>
+          <li>Нажмите «Начать перевод» и запустите видео.</li>
         </ol>
-        <p class="hint">Перевод работает на этом компьютере. Голос и вид субтитров можно выбрать в настройках.</p>
       </details>
-      <label for="target-language">Перевод с английского на</label>
+      <label for="source-language">Язык видео</label>
+      <div class="select-field"><select id="source-language"></select></div>
+      <label for="target-language">Язык перевода</label>
       <div class="select-field"><select id="target-language"></select></div>
       <label for="mode">Режим</label>
       <div class="select-field">
@@ -36,6 +37,8 @@
           <option value="voice">Озвучка</option>
         </select>
       </div>
+      <p id="mode-hint" class="hint"></p>
+      <button id="choose-voice" type="button" hidden>Выбрать и послушать голос</button>
       <label class="checkbox-row"><input id="caption-overlay" type="checkbox" checked> Показывать субтитры поверх видео</label>
 
       <section class="workflow" id="workflow" data-phase="idle" aria-label="Подготовка урока">
@@ -44,8 +47,9 @@
           <button id="stop" type="button" disabled hidden>Остановить</button>
         </div>
         <div class="feedback" role="status">
+          <img id="access-icon" src="assets/icon128.png" alt="" width="40" height="40" hidden>
           <p id="workflow-title" hidden></p>
-          <p id="status">Включите английские CC в плеере.</p>
+          <p id="status">Откройте видео и нажмите «Начать перевод».</p>
         </div>
         <div class="actions">
           <button id="recover-voice" type="button" hidden>Продолжить с субтитрами</button>
@@ -88,13 +92,38 @@
         <option value="ru">Русский</option>
         <option value="uk">Українська</option>
       </select></div>
+      <details class="quick-start settings-guide" id="guide">
+        <summary data-help="Как запустить перевод и слушать его без пауз.">Инструкция</summary>
+        <h3>Как начать</h3>
+        <ol class="hint">
+          <li>Закрепите значок: нажмите на пазл рядом с адресной строкой, затем на булавку рядом с DubDojo.</li>
+          <li>Откройте видео и нажмите значок DubDojo рядом с адресной строкой.</li>
+          <li>На YouTube, Udemy и Coursera субтитры включатся сами. На других сайтах включите CC в плеере.</li>
+          <li>Выберите язык видео, язык перевода и режим.</li>
+          <li>Нажмите «Начать перевод» и запустите видео.</li>
+        </ol>
+        <h3>Чтобы слушать перевод</h3>
+        <p class="hint">Выберите режим «Озвучка». Голос можно послушать до скачивания в настройках.</p>
+        <p class="hint">На YouTube DubDojo сам прочитает расшифровку видео, и голос будет говорить без остановок. Если её нет, видео иногда замедляется или ждёт голос.</p>
+      </details>
+      <details class="quick-start" id="sites">
+        <summary data-help="Проверенные сайты и условия для остальных.">Где работает</summary>
+        <p class="hint">Проверено на YouTube, Udemy и Coursera.</p>
+        <p class="hint">Loom, Apple Developer и другие сайты должны работать, если:</p>
+        <ul class="hint">
+          <li>видео находится на самой странице, а не во вставленном окне другого сайта;</li>
+          <li>у видео есть субтитры на выбранном языке или вы загрузили свой файл SRT или VTT;</li>
+          <li>адрес страницы начинается с https.</li>
+        </ul>
+        <p class="hint">Не работает: YouTube Shorts и видео без субтитров, если нет своего файла.</p>
+      </details>
       <section class="settings-section" aria-labelledby="translator-heading">
         <h2 id="translator-heading">Переводчик</h2>
         <p class="hint">Перевод выполняет Chrome на этом компьютере. Текст субтитров никуда не отправляется.</p>
         <label for="translation-glossary">Глоссарий</label>
         <textarea id="translation-glossary" rows="3" maxlength="1600" spellcheck="false"></textarea>
         <p class="hint">Укажите по одному термину на строку. Например, <code>S3 bucket = бакет S3</code>.</p>
-        <label for="translation-sample">Английская фраза для проверки</label>
+        <label for="translation-sample">Фраза на языке видео для проверки</label>
         <input id="translation-sample" type="text" maxlength="500" autocomplete="off">
         <div class="voice-actions">
           <button id="test-translation" type="button">Проверить перевод</button>
@@ -124,20 +153,21 @@
         </div>
         <div class="voice-actions">
           <button id="test-voice" type="button" disabled>Послушать голос</button>
-          <button id="refresh-voices" type="button">Обновить голоса</button>
           <button id="stop-lesson-for-voice" type="button" hidden>Остановить урок и настроить голос</button>
         </div>
         <div id="voice-download">
-          <p class="hint">Этот голос нужно один раз скачать, 63 МБ. Потом он работает без интернета.</p>
-          <button id="download-voice" type="button">Скачать и послушать</button>
+          <p class="hint" id="voice-size"></p>
+          <button id="download-voice" type="button">Скачать голос</button>
         </div>
+        <div class="voice-actions"><button id="delete-voice" type="button" hidden>Удалить голос с компьютера</button></div>
         <details class="quick-start" id="voice-help">
           <summary data-help="Как добавить голоса macOS или Windows.">Как добавить системные голоса</summary>
           <ul class="hint">
-            <li>Mac: «Системные настройки» → «Универсальный доступ» → «Устный контент» → «Системный голос» → «Управлять голосами». Скачайте русский или украинский голос.</li>
-            <li>Windows: «Параметры» → «Время и язык» → «Речь» → «Добавить голоса». Выберите русский или украинский.</li>
+            <li>Mac: «Системные настройки» → «Универсальный доступ» → «Устный контент» → «Системный голос» → «Управлять голосами». Скачайте голос на языке перевода. Там же его можно послушать.</li>
+            <li>Windows: «Параметры» → «Время и язык» → «Речь» → «Добавить голоса». Выберите язык перевода.</li>
             <li>Затем нажмите «Обновить голоса». Если голос не появился, перезапустите Chrome.</li>
           </ul>
+          <button id="refresh-voices" type="button">Обновить голоса</button>
         </details>
         <p id="voice-availability" class="hint" role="status" hidden></p>
         <p id="voice-test-status" class="hint" role="status" hidden></p>
@@ -160,7 +190,8 @@
         <input class="caption-range" id="caption-transparency" type="range" min="0" max="100" step="5" value="0">
         <label for="caption-original">Показывать</label>
         <div class="select-field"><select id="caption-original"><option value="both">Оригинал и перевод</option><option value="translation">Только перевод</option></select></div>
-        <p class="hint">Перетащите субтитры за ручку. Положение сохранится автоматически.</p>
+        <p class="hint">Перетащите субтитры за ручку справа. Положение сохранится автоматически.</p>
+        <p class="hint">Кнопка слева на субтитрах открывает их в отдельном окне. Оно остаётся поверх других вкладок и программ.</p>
         <button id="caption-reset-position" class="caption-reset" type="button" disabled>Сбросить положение</button>
       </section>
 
@@ -186,7 +217,10 @@
         </dl>
       </details>
       <footer class="about">
-        <a href="NOTICE.txt" target="_blank" rel="noopener noreferrer">Лицензии и исходный код</a>
+        <a href="https://agendojo.com/" target="_blank" rel="noopener noreferrer">Разработано Agendojo</a>
+        <a href="https://github.com/AlexandrFedorenko/dubdojo-chrome" target="_blank" rel="noopener noreferrer">Исходный код</a>
+        <a href="https://github.com/AlexandrFedorenko/dubdojo-chrome/issues" target="_blank" rel="noopener noreferrer">Сообщить о проблеме</a>
+        <a href="NOTICE.txt" target="_blank" rel="noopener noreferrer">Лицензии</a>
       </footer>
     </section>
   </main>
@@ -200,6 +234,7 @@
   <script src="lesson-preparation.js"></script>
   <script src="panel-help.js"></script>
   <script src="panel-channel.js"></script>
+  <script src="speech-samples.js"></script>
   <script src="panel.js"></script>
 </body>
 </html>

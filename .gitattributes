@@ -8,3 +8,5 @@ piper/ort*.mjs -text linguist-vendored
 piper/piper_phonemize.js -text linguist-vendored
 piper/NOTICE-onnxruntime.txt -text
 assets/LICENSE-* -text
+*.webp binary
+*.m4a binary

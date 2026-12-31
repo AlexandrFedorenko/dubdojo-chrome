@@ -119,53 +119,33 @@ test('translation errors are surfaced for the current cue only', async () => {
   await turn();
   assert.deepEqual(errors, ['unavailable']);
 });
-function video(paused = false) {
-  return {
-    paused,
-    ended: false,
-    currentTime: 10,
-    plays: 0,
-    pauses: 0,
-    pause() {
-      this.paused = true;
-      this.pauses++;
-    },
-    play() {
-      this.paused = false;
-      this.plays++;
-      return Promise.resolve();
-    },
-  };
-}
-
-test('voice mode pauses playing video and resumes only its own pause', () => {
-  const v = video(),
-    lease = new PlaybackLease(v);
+test('a wait freezes the picture without a pause and returns the previous speed', () => {
+  const video = { paused: false, ended: false, playbackRate: 1.5 },
+    lease = new PlaybackLease(video);
+  lease.setSpeed(0.8);
+  assert.equal(video.playbackRate, 1.2);
   assert.equal(lease.pause(), true);
-  assert.equal(v.pauses, 1);
-  assert.equal(lease.release(), true);
-  assert.equal(v.plays, 1);
-  assert.equal(lease.release(), false);
+  assert.equal(video.playbackRate, 0);
+  assert.equal(video.paused, false);
+  lease.release();
+  assert.equal(video.playbackRate, 1.5);
 });
 
-test('an already paused lesson never gets auto-played', () => {
-  const v = video(true),
-    lease = new PlaybackLease(v);
-  assert.equal(lease.pause(), false);
-  assert.equal(lease.release(), false);
-  assert.equal(v.plays, 0);
+test('a speed chosen during a wait is applied after it', () => {
+  const video = { paused: false, ended: false, playbackRate: 1 },
+    lease = new PlaybackLease(video);
+  lease.pause();
+  video.playbackRate = 2;
+  lease.changed();
+  assert.equal(video.playbackRate, 0);
+  lease.release();
+  assert.equal(video.playbackRate, 2);
 });
 
-test('seeking and explicit cancellation cannot resume the old video position', () => {
-  const v = video(),
-    lease = new PlaybackLease(v);
-  lease.pause();
-  v.currentTime = 45;
-  assert.equal(lease.release(), false);
-  v.paused = false;
-  lease.pause();
-  assert.equal(lease.release(false), false);
-  assert.equal(v.plays, 0);
+test('a paused video is never touched', () => {
+  const video = { paused: true, ended: false, playbackRate: 1 };
+  assert.equal(new PlaybackLease(video).pause(), false);
+  assert.equal(video.playbackRate, 1);
 });
 
 test('voice mode restores only its own audio mute', () => {
@@ -331,4 +311,44 @@ test('automatic captions ignore sound labels, corrections and text left over aft
   captions.push('a new place in the video', 65);
   assert.equal(captions.take(65.5), '');
   assert.equal(captions.take(66.1), 'a new place in the video');
+});
+
+test('language pairs accept every supported language and never repeat it', () => {
+  const { languagePair, matchesLanguage } = globalThis.DubDojoCore;
+  const pair = (sourceLanguage, targetLanguage) =>
+    Object.values(languagePair({ sourceLanguage, targetLanguage })).join();
+  assert.equal(pair('ja', 'uk'), 'ja,uk');
+  assert.equal(pair(), 'en,ru');
+  assert.equal(pair('xx', 'uk'), 'en,uk');
+  assert.equal(pair('ru', 'ru'), 'ru,en');
+  assert.equal(pair('en', 'en'), 'en,ru');
+  assert.ok(
+    matchesLanguage('iw', 'he') && matchesLanguage('nb-NO', 'no') && matchesLanguage('zh-Hans', 'zh'),
+  );
+  assert.equal(matchesLanguage('es-419', 'en'), false);
+});
+test('Japanese automatic captions grow without repeats or added spaces', () => {
+  const { RollingCaptions, speechBlocks } = globalThis.DubDojoCore;
+  const captions = new RollingCaptions();
+  captions.push('これは', 1);
+  captions.push('これはテスト', 1.2);
+  captions.push('これはテストです。', 1.4);
+  assert.equal(captions.take(1.5), 'これはテストです。');
+  captions.push('これはテストです。次に', 2);
+  assert.equal(captions.take(3.5), '次に');
+  const [block] = speechBlocks([
+    { start: 0, end: 1, text: 'これは' },
+    { start: 1, end: 2, text: 'テストです。' },
+  ]);
+  assert.equal(block.text, 'これはテストです。');
+});
+
+test('sound and speaker labels are removed from speech while code stays', () => {
+  const { withoutSounds, spokenLetters } = require('../core.js');
+  for (const label of ['[сміх]', '[Music]', '[ __ ]', '[音楽]', '(laughs)', '♪'])
+    assert.equal(withoutSounds(label), '');
+  assert.equal(withoutSounds('[Dr. Ng] Hello [applause] all'), 'Hello all');
+  for (const code of ['items[index] = 3', '[0, 1]', 'arr[0]', '(because it is so simple here)'])
+    assert.equal(withoutSounds(code), code);
+  assert.equal(spokenLetters('[сміх] arr[0]'), 'сміх arr 0');
 });

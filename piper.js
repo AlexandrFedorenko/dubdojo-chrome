@@ -1,9 +1,9 @@
 /* Piper voices that run inside the extension. The voice files are downloaded once and kept on this device. */
 (function (root) {
-  const { piperVoices } = root.DubDojoCore;
-  const { cached, download, isPiper } = root.DubDojoVoiceModels;
+  const { piperVoices, spokenLetters } = root.DubDojoCore;
+  const { cached, download, remove, isPiper, megabytes } = root.DubDojoVoiceModels;
   const MAX_PENDING_PHRASES = 2;
-  const MAX_CACHED_CLIPS = 6;
+  const MAX_CACHED_CLIPS = 16;
   const WORKER_TIMEOUT_MS = 120_000;
   const pronunciations = {
     'npm run build': 'эн пи эм ран билд',
@@ -21,8 +21,10 @@
     '(?<![\\p{L}\\p{N}_])(?:' + Object.keys(pronunciations).join('|') + ')(?![\\p{L}\\p{N}_])',
     'giu',
   );
-  const spokenText = (text, language) =>
-    language === 'ru' ? text.replace(terms, (term) => pronunciations[term.toLowerCase()]) : text;
+  const spokenText = (text, language) => {
+    const letters = spokenLetters(text) || text;
+    return language === 'ru' ? letters.replace(terms, (term) => pronunciations[term.toLowerCase()]) : letters;
+  };
 
   class Piper {
     constructor() {
@@ -43,6 +45,10 @@
     }
     download(voiceName, options) {
       return download(voiceName, options);
+    }
+    async remove(voiceName) {
+      if (this.loaded === voiceName) this.stop();
+      await remove(voiceName);
     }
     // Keep work on this side of the worker boundary so obsolete requests can be discarded.
     ask(message, transfer = []) {
@@ -94,15 +100,8 @@
         const model = await saved.arrayBuffer();
         if (epoch !== this.epoch) throw new DOMException('Superseded', 'AbortError');
         const threads = Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
-        await this.ask(
-          {
-            type: 'load',
-            model,
-            threads,
-            lang: piperVoices.find((voice) => voice.voiceName === voiceName).lang,
-          },
-          [model],
-        );
+        const { lang, symbols, noise } = piperVoices.find((voice) => voice.voiceName === voiceName);
+        await this.ask({ type: 'load', model, threads, lang, symbols, noise }, [model]);
       })());
       loading.catch(() => {
         if (this.loading === loading) this.loaded = '';
@@ -134,7 +133,7 @@
       void this.context.resume().catch(() => {});
     }
     // Resolves to false when a newer phrase or a stop replaced this one.
-    async speak(text, voiceName, rate) {
+    async speak(text, voiceName, rate, onStart) {
       this.stopPlayback();
       const clip = this.prepare(text, voiceName, rate);
       const job = this.job;
@@ -168,6 +167,7 @@
           resolve(true);
         };
         source.start();
+        onStart?.(samples.length / sampleRate);
       });
     }
     stopPlayback() {
@@ -175,6 +175,13 @@
       const source = this.source;
       this.source = null;
       source?.stop();
+    }
+    // After a seek the loaded voice stays ready. Only phrases that have not started are dropped.
+    silence() {
+      this.stopPlayback();
+      const dropped = this.queue.filter(({ message }) => message.type === 'say');
+      this.queue = this.queue.filter(({ message }) => message.type !== 'say');
+      for (const { reject } of dropped) reject(new DOMException('Superseded', 'AbortError'));
     }
     stop() {
       this.stopPlayback();
@@ -200,5 +207,5 @@
       this.context = null;
     }
   }
-  root.DubDojoPiper = { Piper, spokenText, isPiper };
+  root.DubDojoPiper = { Piper, spokenText, isPiper, megabytes };
 })(globalThis);

@@ -1,21 +1,10 @@
-/* Panel layout, fixture playback and file import. No network access. Set DUBDOJO_SCREENSHOTS to update listing images. */
+/* Panel layout, fixture playback and file import. No network access. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { join } = require('node:path');
 const { withChrome } = require('./chrome.cjs');
-const shots = process.env.DUBDOJO_SCREENSHOTS;
 
-async function save(page, name) {
-  if (!shots) return;
-  await page.run(
-    'document.fonts.ready.then(()=>Promise.all(document.getAnimations().map(a=>a.finished))).then(()=>true)',
-  );
-  const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
-  fs.mkdirSync(shots, { recursive: true });
-  fs.writeFileSync(join(shots, name), Buffer.from(data, 'base64'));
-}
-
-withChrome(async ({ open, openPanel, panelUrl }) => {
+withChrome(async ({ cdp, open, openPanel, panelUrl }) => {
   const panel = await open(panelUrl);
   await panel.until('typeof start==="function"&&modelCheck>0', 'panel ready');
   assert.equal(await panel.run('document.documentElement.lang'), 'en');
@@ -26,6 +15,37 @@ withChrome(async ({ open, openPanel, panelUrl }) => {
     [],
   );
   await panel.until("$('voice').value==='dubdojo:piper-denis'", 'default Russian Piper voice');
+  // Chrome delays sound in a tab that was never visible, so the samples are checked here.
+  for (const name of ['natasha', 'denis']) {
+    await panel.run(`$('voice').value='dubdojo:piper-${name}';$('voice').dispatchEvent(new Event('change'))`);
+    await panel.run("$('test-voice').click()");
+    await panel.until('sample&&sample.currentTime>.1', name + ' sample before download');
+    await panel.run("$('test-voice').click()");
+    assert.equal(await panel.run('sample'), null);
+  }
+  // The button on the welcome page opens the side panel and then leads to a video.
+  const welcome = await open(panelUrl.replace('panel.html', 'welcome.html'));
+  await welcome.send('Page.bringToFront');
+  await welcome.until(
+    "document.body?.hidden===false&&!document.getElementById('intro').hidden",
+    'welcome page',
+  );
+  await welcome.until("document.getElementById('demo').naturalWidth>0", 'welcome image');
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const panels = async () =>
+    (await cdp('Target.getTargets')).targetInfos.filter(({ url }) => url === panelUrl).length;
+  const before = await panels();
+  const button = await welcome.run(
+    "(({x,y,width,height})=>({x:x+width/2,y:y+height/2}))(document.getElementById('open-panel').getBoundingClientRect())",
+  );
+  for (const type of ['mousePressed', 'mouseReleased'])
+    await welcome.send('Input.dispatchMouseEvent', { type, ...button, button: 'left', clickCount: 1 });
+  await welcome.until("!document.getElementById('next-step').hidden", 'next step');
+  assert.match(await welcome.run("document.getElementById('next-text').textContent"), /^The panel is open/);
+  for (let i = 0; i < 30 && (await panels()) === before; i++)
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(await panels(), before + 1);
+  await panel.send('Page.bringToFront');
   await panel.send('Emulation.setDeviceMetricsOverride', {
     width: 340,
     height: 700,
@@ -43,19 +63,6 @@ withChrome(async ({ open, openPanel, panelUrl }) => {
     await panel.send('Input.dispatchKeyEvent', { type: 'keyUp', key });
     assert.equal(await panel.run('document.activeElement.id'), selected + '-tab');
     assert.equal(await panel.run('document.documentElement.scrollWidth<=innerWidth'), true);
-  }
-  if (shots) {
-    await panel.send('Emulation.setDeviceMetricsOverride', {
-      width: 800,
-      height: 500,
-      deviceScaleFactor: 1.6,
-      mobile: false,
-    });
-    await panel.run("selectTab('settings');$('voice-heading').scrollIntoView({behavior:'instant'})");
-    await save(panel, '02-voice-over.png');
-    await panel.run("$('captions-heading').scrollIntoView({behavior:'instant'})");
-    await save(panel, '04-caption-style.png');
-    await panel.run("selectTab('lesson');scrollTo(0,0)");
   }
 
   const url = 'https://www.youtube.com/watch?v=abcdefghijk';
@@ -78,13 +85,28 @@ withChrome(async ({ open, openPanel, panelUrl }) => {
     'document.readyState==="complete"&&document.querySelector("video")?.duration>0',
     'fixture',
   );
-  if (shots)
-    await video.send('Emulation.setDeviceMetricsOverride', {
-      width: 1280,
-      height: 800,
-      deviceScaleFactor: 1,
-      mobile: false,
-    });
+  // The panel was opened before the video, so Chrome has not given access to this tab yet.
+  await panel.run(
+    "openTranslator=async()=>({translate:async text=>({'Open the editor.':'Откройте редактор.','Run the build.':'Запустите сборку.'})[text]??'?',destroy(){}})",
+  );
+  await video.send('Page.bringToFront');
+  await panel.run("$('mode').value='text';$('start').click()");
+  await panel.until("phase==='access'&&!$('access-icon').hidden", 'request to click the icon');
+  assert.equal(await panel.run('chrome.action.getBadgeText({})'), '!');
+  if (process.env.DUBDOJO_QA_SHOT) {
+    const { data } = await panel.send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(process.env.DUBDOJO_QA_SHOT, Buffer.from(data, 'base64'));
+  }
+  const tabs = (await cdp('Target.getTargets', { filter: [{ type: 'tab' }] })).targetInfos;
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  await cdp('Extensions.triggerAction', {
+    id: new URL(panelUrl).host,
+    targetId: tabs.find((target) => target.url === url).targetId,
+  });
+  await panel.until("$('translated').textContent==='Откройте редактор.'", 'start after the icon click');
+  assert.equal(await panel.run('chrome.action.getBadgeText({})'), '');
+  await panel.run("$('stop').click()");
+  await panel.until("phase==='idle'", 'stop');
   const side = await openPanel(video, url);
   const overlay = 'document.getElementById("dubdojo-caption-overlay")';
   await side.run(
@@ -96,12 +118,26 @@ withChrome(async ({ open, openPanel, panelUrl }) => {
     overlay + '?.getBoundingClientRect().height>0&&getComputedStyle(' + overlay + ').position==="fixed"',
     'styled overlay',
   );
-  if (shots) {
-    await video.send('Page.bringToFront');
-    await video.run('new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(1))))');
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  await save(video, '01-translated-captions.png');
+  assert.equal(await video.run('getComputedStyle(' + overlay + ').color'), 'rgb(230, 233, 240)');
+  await video.until("[...document.fonts].some((font)=>font.family.includes('DubDojo Plex'))", 'overlay font');
+  // Drag the subtitles by the handle to the top left corner of the page.
+  const place = () => video.run('(({x,y,width})=>({x,y,width}))(' + overlay + '.getBoundingClientRect())');
+  const from = await place();
+  const mouse = (type, x, y) =>
+    video.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: 1, clickCount: 1 });
+  await video.send('Page.bringToFront');
+  const grip = { x: from.x + from.width - 18, y: from.y + 18 };
+  await mouse('mousePressed', grip.x, grip.y);
+  for (const part of [0.3, 0.6, 1]) await mouse('mouseMoved', grip.x * (1 - part), grip.y * (1 - part));
+  await mouse('mouseReleased', 0, 0);
+  const moved = await place();
+  assert.deepEqual([moved.x, moved.y], [8, 8]);
+  // The other button moves them to a window above all tabs, and closing it brings them back.
+  await mouse('mousePressed', moved.x + 18, moved.y + 18);
+  await mouse('mouseReleased', moved.x + 18, moved.y + 18);
+  await video.until('documentPictureInPicture.window&&!' + overlay, 'separate window');
+  await video.run('documentPictureInPicture.window.close()');
+  await video.until(overlay, 'subtitles back on the page');
   await side.run("$('stop').click()");
   await video.until('!' + overlay, 'overlay removed');
 
@@ -117,23 +153,10 @@ withChrome(async ({ open, openPanel, panelUrl }) => {
   await side.until("$('translated').textContent==='Откройте редактор.'", 'prepared line');
   await side.run('seek(5.5)');
   await side.until("$('translated').textContent==='Запустите сборку.'", 'line after seek');
-  if (shots) {
-    await side.send('Emulation.setDeviceMetricsOverride', {
-      width: 800,
-      height: 500,
-      deviceScaleFactor: 1.6,
-      mobile: false,
-    });
-    await side.run(
-      "$('lesson').textContent='Build your first project';$('compare-section').open=true;$('compare-section').scrollIntoView({block:'end',behavior:'instant'})",
-    );
-    await side.until("$('prepared-lines').children.length>0", 'comparison');
-    await save(side, '03-bilingual-transcript.png');
-  }
   await video.send('Page.reload');
   await side.until("phase==='idle'", 'stop after reloading the same address');
   console.log(
-    'Panel passed: English first run, keyboard tabs, 340 px layout, fixture captions, SRT import, seek and cleanup.',
+    'Panel passed: welcome page, access after the icon click, voice samples, English first run, keyboard tabs, 340 px layout, fixture captions, SRT import, seek and cleanup.',
   );
 }).catch((error) => {
   console.error(error);

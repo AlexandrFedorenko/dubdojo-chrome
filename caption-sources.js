@@ -35,6 +35,66 @@
     }
     return timedRows(rows, duration);
   }
+  // The transcript button works without opening the description. The list loads in about a second.
+  const transcriptPanel =
+    'ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"][target-id*="transcript"]';
+  function openYouTubeTranscript() {
+    if (document.querySelector(transcriptPanel)) return 'open';
+    const button = document.querySelector('ytd-video-description-transcript-section-renderer button');
+    button?.click();
+    return button ? 'opened' : '';
+  }
+  function closeYouTubeTranscript() {
+    document.querySelector(transcriptPanel + ' #visibility-button button')?.click();
+  }
+  // Turns the player captions on or off. Returns true if the button was pressed.
+  function toggleYouTubeCaptions(on) {
+    const button = document.querySelector('#movie_player .ytp-subtitles-button');
+    if (button?.getAttribute('aria-pressed') !== String(!on) || !button.getClientRects().length) return false;
+    button.click();
+    return true;
+  }
+  // Udemy marks its CC button only with an icon. Its menu lists languages in the language of the page.
+  const udemyCaptionsButton = () =>
+    document
+      .querySelector('button use[*|href*="icon-captions"], [data-purpose="captions-dropdown-button"]')
+      ?.closest('button') || null;
+  const udemyLanguages = () => Array.from(document.querySelectorAll('[role="menuitemradio"]'));
+  function languageNames(language) {
+    return new Set(
+      [document.documentElement?.lang || 'en', 'en'].map((page) => {
+        try {
+          return new Intl.DisplayNames([page], { type: 'language' }).of(language).toLowerCase();
+        } catch {
+          return language;
+        }
+      }),
+    );
+  }
+  // Chooses the captions by language or by an earlier menu label. Returns the label that was chosen before.
+  async function chooseUdemyCaptions({ language, label }) {
+    if (!udemyCaptionsButton()) return '';
+    if (!udemyLanguages().length) udemyCaptionsButton().click();
+    for (let tries = 0; tries < 20 && !udemyLanguages().length; tries++)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    const items = udemyLanguages();
+    const name = (item) => normalize(item.textContent);
+    const names = language ? [...languageNames(language)] : [];
+    const matching = items.filter((item) =>
+      label ? name(item) === label : names.some((text) => name(item).toLowerCase().includes(text)),
+    );
+    const previous = items.find((item) => item.getAttribute('aria-checked') === 'true');
+    // Captions written by people come before automatic ones.
+    const chosen = matching.includes(previous)
+      ? previous
+      : matching.find((item) => !name(item).includes('[')) || matching[0];
+    const changed = chosen && chosen !== previous;
+    if (changed) chosen.click();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const button = udemyCaptionsButton();
+    if (udemyLanguages().length && button?.getAttribute('aria-expanded') === 'true') button.click();
+    return changed && previous ? name(previous) : '';
+  }
   const endMargin = (duration) => Math.min(90, Math.max(5, duration / 4));
   function timedRows(entries, duration) {
     if (!Number.isFinite(duration)) return [];
@@ -67,8 +127,8 @@
     const matching = captionTracks.filter((track) => matchesLanguage(track.language, sourceLanguage));
     return { captionTracks, matching };
   }
-  function readTrackCaptions(video, udemy) {
-    const { captionTracks, matching } = matchingCaptionTracks(video, 'en');
+  function readTrackCaptions(video, udemy, sourceLanguage = 'en') {
+    const { captionTracks, matching } = matchingCaptionTracks(video, sourceLanguage);
     for (const track of captionTracks) {
       if (track.language && !matching.includes(track)) continue;
       const active = Array.from(track.activeCues || []);
@@ -87,7 +147,7 @@
     const node =
       udemy &&
       document.querySelector(
-        '[data-purpose="captions-cue-text"], [class*="captions-display--captions-cue-text"]',
+        '[data-purpose="captions-cue-text"], [class*="captions-display--captions-cue-text"], [class*="_caption-container_"] [class*="_cue-text_"]',
       );
     return {
       text: node && node.getClientRects().length ? normalize(node.textContent) : '',
@@ -122,8 +182,8 @@
     const last = track.cues[track.cues.length - 1];
     return video.duration - last.startTime <= endMargin(video.duration);
   }
-  function readTimedCaptions(video, hiddenTrack, udemy) {
-    const { captionTracks, matching } = matchingCaptionTracks(video, 'en');
+  function readTimedCaptions(video, hiddenTrack, udemy, sourceLanguage = 'en') {
+    const { captionTracks, matching } = matchingCaptionTracks(video, sourceLanguage);
     const track =
       matching.find((track) => track.mode === 'showing' && track.cues?.length) ||
       matching.find((track) => track.cues?.length);
@@ -181,20 +241,27 @@
       (row) => row.text,
     );
   }
-  function observedCaptionUrls() {
+  // The line in the player proves that a caption file belongs to this lesson.
+  function matchesScreen(cues, text, time) {
+    return !!text && cues.some((cue) => cue.start - 2 <= time && time <= cue.end + 2 && cue.text === text);
+  }
+  // Newest first. "fresh" files were loaded after the given moment.
+  function observedCaptionUrls(sourceLanguage = 'en', since = Infinity) {
     const resources = globalThis.performance?.getEntriesByType('resource') || [];
-    const urls = new Set();
-    for (const { name } of [...resources].reverse()) {
+    const urls = new Map();
+    for (const { name, startTime } of [...resources].reverse()) {
       const url = URL.canParse(name) ? new URL(name) : null;
       if (
-        url?.origin !== 'https://vtt-c.udemycdn.com' ||
+        !/^https:\/\/vtt-[a-z\d]{1,4}\.udemycdn\.com$/.test(url?.origin || '') ||
         url.username ||
         url.password ||
         !url.pathname.endsWith('.vtt') ||
         url.pathname.endsWith('/thumb-sprites.vtt')
       )
         continue;
-      urls.add(name);
+      const locale = /\/([a-z]{2,3}_[A-Z]{2})\//.exec(url.pathname)?.[1];
+      if (locale && !matchesLanguage(locale, sourceLanguage)) continue;
+      if (!urls.has(name)) urls.set(name, { fresh: startTime >= since });
       if (urls.size === 4) break;
     }
     return urls;
@@ -265,6 +332,12 @@
     embeddedYouTubeId,
     readYouTubeCaptions,
     readYouTubeTranscript,
+    openYouTubeTranscript,
+    closeYouTubeTranscript,
+    toggleYouTubeCaptions,
+    udemyCaptionsButton,
+    chooseUdemyCaptions,
+    matchesScreen,
     matchingCaptionTracks,
     enableCaptionTrack,
     readTrackCaptions,

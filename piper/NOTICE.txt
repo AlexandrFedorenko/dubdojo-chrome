@@ -14,6 +14,10 @@ phonemes.json
 
 Voices are not included. DubDojo downloads them from https://huggingface.co/rhasspy/piper-voices
   Denis and Dmitri: CC0 dataset. Lada: Apache 2.0 dataset.
+  Natasha: trained on the SOVA TTS dataset (http://dataset.sova.ai/SOVA-TTS/natasha), CC BY 4.0,
+  https://creativecommons.org/licenses/by/4.0/
+  Tetiana, Mykyta and Oleksa: trained by Roman Stasyshyn on https://github.com/egorsmkv/ukrainian-tts-datasets,
+  Apache 2.0.
 
 See LICENSE-piper-phonemize.txt, LICENSE-uni-algo.txt and NOTICE-onnxruntime.txt
 for additional notices. The upstream WASM build recipe and source revisions

@@ -42,7 +42,7 @@
       for (const [index, cue] of prepared.cues.slice(first, first + PAGE_SIZE).entries()) {
         const source = document.createElement('dt');
         source.textContent = cue.text;
-        source.lang = 'en';
+        source.lang = prepared.sourceLanguage;
         const translation = document.createElement('dd');
         translation.textContent = prepared.translations[first + index];
         translation.lang = prepared.targetLanguage;

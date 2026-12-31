@@ -2,9 +2,11 @@ importScripts('core.js', 'lesson-core.js');
 const {
   allowed,
   normalize,
+  spokenLetters,
   speechRate,
   captionSettings,
   captionPosition,
+  languages,
   languagePair,
   matchesLanguage,
   piperVoices,
@@ -71,6 +73,11 @@ function speak(owner, text, voice, seq = null) {
     }
   };
   token.finish = finish;
+  // The video waits for the first sound of a phrase.
+  token.started = (seconds) => {
+    if (speech === token && seq !== null)
+      void send(owner, { type: 'DD_SPEAKING', session: token.session, seq, seconds }).catch(() => {});
+  };
   token.timer = setTimeout(() => {
     if (speech === token) {
       finish('Голос не завершил чтение. Попробуйте другой голос.');
@@ -89,7 +96,7 @@ function speak(owner, text, voice, seq = null) {
     return;
   }
   chrome.tts.speak(
-    normalize(text),
+    spokenLetters(text) || normalize(text),
     {
       voiceName: voice.voiceName,
       lang: voice.lang,
@@ -103,9 +110,20 @@ function speak(owner, text, voice, seq = null) {
     },
     () => {
       if (chrome.runtime.lastError) finish(chrome.runtime.lastError.message);
+      else token.started();
     },
   );
 }
+// Only a new installation gets the open guide and a target language taken from Chrome.
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason !== 'install') return;
+  const language = languages.find((item) => matchesLanguage(chrome.i18n.getUILanguage(), item));
+  void chrome.storage.local.set({
+    firstRun: true,
+    ...(language && language !== 'en' ? { targetLanguage: language } : {}),
+  });
+  void chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') });
+});
 chrome.action.onClicked.addListener((tab) => {
   if (tab.id) chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
 });
@@ -291,6 +309,19 @@ async function handlePanelMessage(owner, message) {
     if (message.type === 'STOP') {
       await stop(owner);
       if (incoming === owner.requestId) post(owner, { type: 'STOPPED' });
+    } else if (
+      message.type === 'READY' &&
+      owner.mode === 'voice' &&
+      owner.tabId !== null &&
+      message.session === owner.session &&
+      Number.isFinite(message.start)
+    ) {
+      await send(owner, { type: 'DD_READY', session: owner.session, starts: [message.start] }).catch(
+        () => {},
+      );
+    } else if (message.type === 'SPEAKING') {
+      if (speech?.owner === owner && speech.id === message.id)
+        speech.started(Number.isFinite(message.seconds) ? message.seconds : undefined);
     } else if (message.type === 'SPOKEN') {
       if (speech?.owner === owner && speech.id === message.id)
         speech.finish(message.error ? normalize(message.error) : undefined);
@@ -399,12 +430,21 @@ chrome.runtime.onMessage.addListener((message, sender) => {
       text: normalize(message.text),
       translated: owner.synchronized ? normalize(message.translated) : undefined,
       start: message.start,
-      ahead: Array.isArray(message.ahead)
-        ? message.ahead
-            .slice(0, 2)
-            .map((text) => normalize(text).slice(0, 2000))
-            .filter(Boolean)
-        : [],
+      room: Number.isFinite(message.room) ? message.room : undefined,
+    });
+  } else if (message.type === 'DD_AHEAD' && owner.mode === 'voice' && Array.isArray(message.lines)) {
+    post(owner, {
+      type: 'AHEAD',
+      session: owner.session,
+      lines: message.lines
+        .slice(0, 8)
+        .filter((line) => Number.isFinite(line?.start))
+        .map(({ start, text, room }) => ({
+          start,
+          text: normalize(text).slice(0, 2000),
+          room: Number.isFinite(room) ? room : undefined,
+        }))
+        .filter(({ text }) => text),
     });
   } else if (message.type === 'DD_GAP' && owner.synchronized) {
     owner.revision++;
@@ -432,7 +472,11 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     if (players.length) post(owner, { type: 'PLAYERS', session: owner.session, players });
   } else if (message.type === 'DD_SYNC_FAILED') {
     void stop(owner, false);
-    post(owner, { type: 'ERROR', message: normalize(message.message) });
+    post(owner, {
+      type: 'ERROR',
+      message: normalize(message.message),
+      changed: message.changed === true,
+    });
   } else if (message.type === 'DD_POSITION' && Number.isFinite(message.position))
     post(owner, {
       type: 'POSITION',

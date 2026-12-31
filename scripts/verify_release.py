@@ -125,7 +125,7 @@ def main():
             env = {k: v for k, v in os.environ.items() if not k.startswith("DUBDOJO_") or k == "DUBDOJO_VOICE_MODELS"}
             env["DUBDOJO_QA_PATH"] = folder
             with ThreadPoolExecutor() as pool:
-                list(pool.map(lambda script: run("node", f"scripts/{script}", env=env, timeout=120),
+                list(pool.map(lambda script: run("node", f"scripts/{script}", env=env, timeout=300),
                               ("smoke_panel.cjs", "smoke_sites.cjs", "smoke_youtube.cjs", "smoke_piper.cjs")))
     run(sys.executable, "scripts/store_materials.py")
     materials(version)

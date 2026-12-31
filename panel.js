@@ -5,7 +5,7 @@ const {
   captionSettings,
   captionColors,
   captionPosition,
-  targetLanguages,
+  languages,
   languagePair,
   matchesLanguage,
   normalize,
@@ -20,7 +20,8 @@ let translator = null,
   requestId = 0,
   session = null,
   lastCue = null,
-  settingsTouched = false;
+  settingsTouched = false,
+  guiding = false;
 let translationCheck = null;
 let phase = 'idle';
 let importingFile = false,
@@ -35,7 +36,13 @@ let preferredVoice = '',
   heardText = '',
   languageChecked = false;
 let uiLanguage = 'en';
-const t = (phrase, ...values) => DubDojoLocale.translate(uiLanguage, String(phrase || ''), ...values);
+const languageName = (language) =>
+  new Intl.DisplayNames([uiLanguage], { type: 'language' }).of(language) || language;
+// {lang} is the language spoken in the video.
+const t = (phrase, ...values) =>
+  DubDojoLocale.translate(uiLanguage, String(phrase || ''), ...values).replace('{lang}', () =>
+    languageName(readPair().sourceLanguage),
+  );
 const staticCopy = [];
 if (document.createTreeWalker) {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -62,8 +69,20 @@ function setLanguage(language) {
   renderCaptionValues();
   $('player-state').textContent = t('Не подключено');
   $('captions-state').textContent = t('Не подключены');
-  const names = new Intl.DisplayNames([uiLanguage], { type: 'language' });
-  for (const option of $('target-language').options) option.textContent = names.of(option.value);
+  for (const id of ['source-language', 'target-language']) {
+    const selected = $(id).value;
+    const sorted = languages
+      .map((language) => [language, languageName(language)])
+      .sort((a, b) => a[1].localeCompare(b[1], uiLanguage));
+    $(id).replaceChildren();
+    for (const [language, name] of sorted) {
+      const option = document.createElement('option');
+      option.value = language;
+      option.textContent = name;
+      $(id).append(option);
+    }
+    $(id).value = selected;
+  }
 }
 let lessonTabId = null;
 let lessonPort = null;
@@ -134,7 +153,8 @@ function renderCaptionValues(settings = readSettings()) {
   if (color.css) swatch.setProperty('--caption-swatch', color.css);
   else swatch.removeProperty('--caption-swatch');
 }
-const readPair = () => languagePair({ targetLanguage: $('target-language').value });
+const readPair = () =>
+  languagePair({ sourceLanguage: $('source-language').value, targetLanguage: $('target-language').value });
 
 const voiceMode = () => $('mode').value === 'voice';
 const syncMode = () => $('mode').value === 'text-synchronized';
@@ -147,7 +167,7 @@ function seek(position) {
   if (running && Number.isFinite(position)) post({ type: 'SEEK', session, position });
 }
 const piper = new DubDojoPiper.Piper();
-const { isPiper } = DubDojoPiper;
+const { isPiper, megabytes } = DubDojoPiper;
 let savedVoices = new Set(),
   systemVoicesLoaded = false;
 const transcript = DubDojoTranscriptPanel.createTranscriptPanel({
@@ -192,11 +212,7 @@ for (const [index, name] of tabs.entries()) {
     }
   });
 }
-for (const language of targetLanguages) {
-  const option = document.createElement('option');
-  option.value = language;
-  $('target-language').append(option);
-}
+$('source-language').value = 'en';
 $('target-language').value = 'ru';
 const clearCue = () => {
   lastCue = null;
@@ -219,6 +235,26 @@ function previewStatus(message) {
   $('voice-test-status').textContent = t(message);
   $('voice-test-status').hidden = !message;
 }
+const modeHints = {
+  text: 'Перевод появляется на видео по ходу просмотра.',
+  'text-synchronized':
+    'Сначала переводится весь текст видео, потом вы смотрите без задержек. Фразы можно сравнить и скачать в SRT.',
+  voice: 'Голос читает перевод. Если голос не успевает, видео немного замедляется.',
+};
+function renderModeHint() {
+  const voice = $('voice').value;
+  const hints = [t(modeHints[$('mode').value])];
+  if (voiceMode() && isPiper(voice) && !savedVoices.has(voice))
+    hints.push(t('При первом запуске скачается голос, {0} МБ.', megabytes(voice)));
+  $('mode-hint').textContent = hints.join(' ');
+  $('mode-hint').hidden = running || connecting;
+}
+// The guide stays open for a new user until the first translated phrase.
+function finishGuide() {
+  if (!guiding) return;
+  guiding = false;
+  void chrome.storage.local.set({ firstRun: false });
+}
 const workflowBusy = () => running || connecting || testing || !!translationCheck;
 function controls() {
   const connected = channel.state === 'available';
@@ -238,10 +274,13 @@ function controls() {
   $('voice').disabled = busy;
   for (const id of ['test-translation', 'translation-sample', 'translation-glossary']) $(id).disabled = busy;
   $('ui-language').disabled = busy;
+  $('source-language').disabled = busy;
   $('target-language').disabled = busy;
+  $('choose-voice').hidden = !voiceMode() || running || connecting;
   const actions = {
     waiting: 'Ждём субтитры',
     preparing: 'Подготовка…',
+    access: 'Ждём нажатия на значок',
     ready: 'Смотреть с субтитрами',
     starting: 'Запускаем…',
     playing: 'Перевод включён',
@@ -249,20 +288,35 @@ function controls() {
   const prepareAction = preparationDraft?.checkpoint.translations.length
     ? 'Продолжить подготовку'
     : 'Подготовить урок';
+  $('access-icon').hidden = phase !== 'access';
   $('start').textContent = t(actions[phase] || (syncMode() ? prepareAction : 'Начать перевод'));
-  $('stop').textContent = t(phase === 'preparing' ? 'Отменить' : 'Остановить');
+  $('stop').textContent = t(['preparing', 'access'].includes(phase) ? 'Отменить' : 'Остановить');
   $('rate').disabled = busy;
+  renderModeHint();
   const lessonBusy = running || connecting;
   const hasVoice = !!$('voice').value;
   $('test-voice').disabled = lessonBusy || !!translationCheck || !hasVoice || !connected;
-  $('test-voice').textContent = t(testing ? 'Остановить пробу' : 'Послушать голос');
+  $('test-voice').textContent = t(testing || sample ? 'Остановить пробу' : 'Послушать голос');
   $('refresh-voices').disabled = busy;
   $('download-voice').disabled = busy;
   $('voice-download').hidden = !isPiper($('voice').value) || savedVoices.has($('voice').value);
+  $('voice-size').textContent = isPiper($('voice').value)
+    ? t(
+        'Этот голос нужно один раз скачать, {0} МБ. Потом он работает без интернета.',
+        megabytes($('voice').value),
+      )
+    : '';
+  $('delete-voice').hidden = !savedVoices.has($('voice').value);
+  $('delete-voice').disabled = busy;
   $('stop-lesson-for-voice').hidden = !lessonBusy;
+  const heavy = isPiper($('voice').value) && megabytes($('voice').value) > 100;
   $('voice-info').textContent = t(
     hasVoice
-      ? 'Послушайте пример на выбранной скорости.'
+      ? heavy
+        ? 'Этому голосу нужен быстрый компьютер. Если видео часто ждёт озвучку, выберите другой.'
+        : isPiper($('voice').value) && !savedVoices.has($('voice').value)
+          ? 'До скачивания звучит короткая запись на обычной скорости.'
+          : 'Послушайте пример на выбранной скорости.'
       : 'Добавьте голос языка перевода в настройках системы.',
   );
   const voiceAvailability = lessonBusy
@@ -281,26 +335,34 @@ async function openTranslator(pair, signal, monitor) {
   const created = await Translator.create({ ...pair, signal, ...(monitor ? { monitor } : {}) });
   return DubDojoTranslation.withTerms(created, glossaryText());
 }
-// The players often do not say which language the captions use.
+// The players often do not say which language the captions use. Returns the other language or an empty string.
 async function otherLanguage(text) {
   try {
     const { isReliable, languages } = await chrome.i18n.detectLanguage(text);
-    return isReliable && languages[0]?.percentage >= 70 && !matchesLanguage(languages[0].language, 'en');
+    const found = languages[0];
+    return isReliable &&
+      found?.percentage >= 70 &&
+      !matchesLanguage(found.language, readPair().sourceLanguage)
+      ? found.language
+      : '';
   } catch {
-    return false;
+    return '';
   }
 }
 const wrongLanguage =
-  'Субтитры на другом языке. Выберите английские CC в меню плеера и запустите перевод ещё раз.';
+  'Субтитры на другом языке. Выберите CC на языке видео ({lang}) в меню плеера или измените «Язык видео».';
+const detectedLanguage = (language) =>
+  t('Похоже, субтитры на другом языке: {0}. Выберите его в поле «Язык видео».', languageName(language));
 async function checkHeardLanguage(text) {
   if (languageChecked) return;
   heardText += ' ' + text;
   if (heardText.length < 80) return;
   languageChecked = true;
   const attempt = generation;
-  if ((await otherLanguage(heardText)) && attempt === generation) {
+  const other = await otherLanguage(heardText);
+  if (other && attempt === generation) {
     stop(false);
-    status(wrongLanguage, true);
+    status(detectedLanguage(other), true);
   }
 }
 function checkedText(result) {
@@ -322,8 +384,29 @@ function translate(text) {
       .finally(() => clearTimeout(timer));
   });
 }
+// Reading speed of a phrase. A translation longer than its place in the video is read up to a quarter faster.
+let pace = 12.5;
+const fitted = new Map();
+function fittedRate(text, room) {
+  const rate = speechRate($('rate').value);
+  if (!fitted.has(text)) {
+    const needed = text.length / (pace * rate) / Math.max(0.5, room);
+    // Steps keep prepared phrases reusable.
+    const faster = Number.isFinite(needed) ? Math.min(1.25, Math.max(1, Math.ceil(needed * 20) / 20)) : 1;
+    fitted.set(text, rate * faster);
+    if (fitted.size > 50) fitted.delete(fitted.keys().next().value);
+  }
+  return fitted.get(text);
+}
+async function prepareVoice(text, voiceName, room) {
+  const rate = fittedRate(text, room);
+  const clip = await piper.prepare(text, voiceName, rate);
+  const seconds = clip?.samples?.length / clip?.sampleRate;
+  if (text.length > 20 && seconds > 0) pace = pace * 0.5 + (text.length / (seconds * rate)) * 0.5;
+}
 function showCue(cue) {
   if (!running) return;
+  finishGuide();
   if (syncMode() && phase === 'ready')
     setPhase('playing', 'Перевод включён', 'Управляйте паузой и перемоткой в плеере.');
   lastCue = cue;
@@ -331,21 +414,22 @@ function showCue(cue) {
   $('current-cue').hidden = false;
   $('original').textContent = cue.text;
   $('translated').textContent = cue.translated;
+  if (voiceMode()) fittedRate(normalize(cue.translated), cue.room);
   if (!syncMode()) post({ type: 'RESULT', session, cue });
-  if (voiceMode() && cue.ahead?.length) void prepareAhead(cue);
 }
-// While one phrase is spoken, translate and voice the next ones.
-async function prepareAhead(cue) {
-  const voiceName = $('voice').value,
-    rate = speechRate($('rate').value);
+// Translates and voices the coming phrases in order. A newer list replaces the previous one.
+let aheadList = 0;
+async function prepareAhead(lines) {
+  const list = ++aheadList,
+    voiceName = $('voice').value;
+  const current = () => running && list === aheadList;
   try {
-    if (isPiper(voiceName)) await piper.prepare(cue.translated, voiceName, rate);
-    if (!running || lastCue !== cue) return;
-    for (const text of cue.ahead) {
+    for (const { text, room, start } of lines) {
       const translated = await pipeline.lookup(normalize(text));
-      if (!running || lastCue !== cue) return;
-      if (isPiper(voiceName)) await piper.prepare(translated, voiceName, rate);
-      if (!running || lastCue !== cue) return;
+      if (!current()) return;
+      if (isPiper(voiceName)) await prepareVoice(translated, voiceName, room);
+      if (!current()) return;
+      post({ type: 'READY', session, start });
     }
   } catch {
     /* The phrase is prepared again and reports its error when its turn comes. */
@@ -408,7 +492,7 @@ async function prepare(cues, duration) {
         .slice(0, 3000),
     );
     if (!isCurrent()) return;
-    if (other) throw new Error(wrongLanguage);
+    if (other) throw new Error(detectedLanguage(other));
     const checkpoint = checkpointFor(cues, duration, pair);
     $('download').hidden = false;
     setPhase('preparing', 'Готовим субтитры');
@@ -424,7 +508,7 @@ async function prepare(cues, duration) {
       },
     });
     if (!translations || !isCurrent()) return;
-    preparedLesson = { translations, cues, duration, targetLanguage: pair.targetLanguage };
+    preparedLesson = { translations, cues, duration, ...pair };
     post({ type: 'PREPARED', session: lesson, translations });
   } catch (error) {
     if (isCurrent()) {
@@ -464,11 +548,14 @@ async function ensureVoice(voiceName, signal, report) {
   await piper.load(voiceName);
 }
 $('download-voice').addEventListener('click', () => {
+  stopSample();
   if (!workflowBusy()) return testVoice();
 });
 async function playPiper({ id, text, voiceName, rate }) {
   try {
-    if (await piper.speak(text, voiceName, rate)) post({ type: 'SPOKEN', id });
+    const started = (seconds) => post({ type: 'SPEAKING', id, seconds });
+    if (await piper.speak(text, voiceName, (running && fitted.get(text)) || rate, started))
+      post({ type: 'SPOKEN', id });
   } catch (error) {
     post({ type: 'SPOKEN', id, error: error.message || String(error) });
   }
@@ -476,7 +563,6 @@ async function playPiper({ id, text, voiceName, rate }) {
 let voiceListRevision = 0;
 async function voices(showFeedback = false) {
   const revision = ++voiceListRevision;
-  const previous = preferredVoice || $('voice').value;
   const language = readPair().targetLanguage;
   try {
     const rank = (voice) => {
@@ -494,6 +580,8 @@ async function voices(showFeedback = false) {
       builtIn.map((voice) => piper.downloaded(voice.voiceName).catch(() => false)),
     );
     if (revision !== voiceListRevision || language !== readPair().targetLanguage) return;
+    // Read after the lookup, because the user may have chosen a voice meanwhile.
+    const previous = preferredVoice || $('voice').value;
     systemVoicesLoaded = hasSystemVoice;
     savedVoices = new Set(builtIn.filter((_, index) => saved[index]).map((voice) => voice.voiceName));
     available.unshift(...builtIn);
@@ -533,7 +621,10 @@ chrome.tts.onVoicesChanged?.addListener(() => {
   if (!workflowBusy()) void voices();
 });
 function stop(update = true, keepCheckpoint = false) {
+  if (phase === 'access') markIcon(false);
+  stopSample();
   piper.stop();
+  fitted.clear();
   clearCue();
   $('player-state').textContent = t('Не подключено');
   $('captions-state').textContent = t('Не подключены');
@@ -607,6 +698,8 @@ $('mode').addEventListener('change', () => {
 });
 $('voice').addEventListener('change', () => {
   preferredVoice = $('voice').value;
+  stopSample();
+  previewStatus('');
   controls();
   void chrome.storage.local.set({ voice: $('voice').value });
 });
@@ -628,7 +721,7 @@ function modelFeedback(text, literal = false) {
 $('test-translation').addEventListener('click', async () => {
   const sample = $('translation-sample').value.trim();
   if (!sample) {
-    modelFeedback('Введите короткую фразу на английском.');
+    modelFeedback('Введите короткую фразу на языке видео.');
     $('translation-sample').focus();
     return;
   }
@@ -655,9 +748,27 @@ $('test-translation').addEventListener('click', async () => {
 $('rate').addEventListener('change', () => {
   void chrome.storage.local.set({ rate: speechRate($('rate').value) });
 });
+$('source-language').addEventListener('change', () => {
+  const previous = $('target-language').value,
+    pair = readPair();
+  discardCheckpoint();
+  void chrome.storage.local.set(pair);
+  if (pair.targetLanguage !== previous) {
+    $('target-language').value = pair.targetLanguage;
+    $('target-language').dispatchEvent(new Event('change'));
+    return;
+  }
+  void checkModel();
+  controls();
+});
 $('target-language').addEventListener('change', () => {
   discardCheckpoint();
-  void chrome.storage.local.set({ targetLanguage: readPair().targetLanguage });
+  // The same language twice makes no sense, so the video language gives way.
+  if ($('target-language').value === $('source-language').value)
+    $('source-language').value = $('target-language').value === 'en' ? 'ru' : 'en';
+  const { sourceLanguage, targetLanguage } = readPair();
+  void chrome.storage.local.set({ sourceLanguage, targetLanguage });
+  stopSample();
   $('voice').replaceChildren();
   preferredVoice = '';
   $('voice-state').textContent = t('Проверяем…');
@@ -671,6 +782,42 @@ $('stop-lesson-for-voice').addEventListener('click', () => {
   $('test-voice').focus();
 });
 $('refresh-voices').addEventListener('click', () => voices(true));
+// A recorded example, so that a voice can be heard before it is downloaded.
+let sample = null;
+function stopSample() {
+  sample?.pause();
+  sample = null;
+}
+function playSample(voiceName) {
+  const audio = (sample = new Audio('samples/' + voiceName.split('-').at(-1) + '.m4a'));
+  const finish = (message) => {
+    if (sample !== audio) return;
+    sample = null;
+    previewStatus(message);
+    controls();
+  };
+  audio.onended = () => finish('Пример завершён.');
+  audio.play().catch(() => finish('Не удалось воспроизвести пример.'));
+  previewStatus('Воспроизводим пример…');
+  controls();
+}
+$('delete-voice').addEventListener('click', async () => {
+  const voiceName = $('voice').value;
+  if (workflowBusy() || !savedVoices.has(voiceName)) return;
+  try {
+    await piper.remove(voiceName);
+    savedVoices.delete(voiceName);
+    previewStatus('Голос удалён с компьютера.');
+  } catch {
+    previewStatus('Не удалось удалить голос.');
+  }
+  controls();
+});
+$('choose-voice').addEventListener('click', () => {
+  selectTab('settings');
+  $('voice-heading').scrollIntoView();
+  $('voice').focus();
+});
 async function testVoice() {
   if (isPiper($('voice').value)) piper.unlock();
   if (testing) {
@@ -679,10 +826,6 @@ async function testVoice() {
     return;
   }
   const pair = readPair();
-  const sample = {
-    ru: 'Сегодня мы настроим первый проект. Сначала откроем редактор, а затем проверим, как работает приложение.',
-    uk: 'Сьогодні ми налаштуємо перший проєкт. Спочатку відкриємо редактор, а потім перевіримо, як працює застосунок.',
-  }[pair.targetLanguage];
   const voiceName = $('voice').value,
     attempt = generation;
   requestId++;
@@ -699,10 +842,52 @@ async function testVoice() {
     return;
   }
   if (attempt !== generation) return;
-  post({ type: 'TEST_VOICE', ...pair, sample, voiceName, rate: $('rate').value });
+  post({
+    type: 'TEST_VOICE',
+    ...pair,
+    sample: DubDojoSpeechSamples[pair.targetLanguage],
+    voiceName,
+    rate: $('rate').value,
+  });
   previewStatus('Воспроизводим пример…');
 }
-$('test-voice').addEventListener('click', () => testVoice());
+$('test-voice').addEventListener('click', () => {
+  const voiceName = $('voice').value;
+  if (sample) {
+    stopSample();
+    previewStatus('Проба остановлена.');
+    controls();
+  } else if (!testing && isPiper(voiceName) && !savedVoices.has(voiceName)) playSample(voiceName);
+  else return testVoice();
+});
+// Chrome gives access to a tab only after a click on the toolbar icon, even while the panel is open.
+async function tabWithAccess(initialTab, isCurrent) {
+  let tab = initialTab;
+  if (tab?.url && !DubDojoCore.allowed(tab.url))
+    throw new Error('Откройте видео YouTube или урок Udemy и нажмите значок DubDojo в этой вкладке.');
+  if (!tab?.url) {
+    setPhase(
+      'access',
+      'Нажмите значок DubDojo вверху',
+      'Он рядом с адресной строкой. Так Chrome разрешит доступ к этому видео, и перевод начнётся сам.',
+    );
+    markIcon(true);
+    $('workflow').scrollIntoView?.({ block: 'end' });
+  }
+  while (isCurrent() && !DubDojoCore.allowed(tab?.url)) {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    tab = await activeTab();
+  }
+  if (isCurrent() && phase === 'access') {
+    markIcon(false);
+    setPhase('preparing', 'Подключаем перевод');
+  }
+  return tab;
+}
+function markIcon(waiting) {
+  void chrome.action.setBadgeBackgroundColor({ color: '#ff5b2e' });
+  void chrome.action.setBadgeText({ text: waiting ? '!' : '' });
+}
 async function start() {
   if (channel.state !== 'available') return;
   if (phase === 'ready') {
@@ -711,9 +896,11 @@ async function start() {
     return;
   }
   if (importingFile || workflowBusy()) return;
+  stopSample();
   $('recover-voice').hidden = true;
   if (voiceMode() && isPiper($('voice').value)) piper.unlock();
   const pair = readPair();
+  $('original').lang = pair.sourceLanguage;
   if (voiceMode() && !$('voice').value) {
     status('Для выбранного языка нет доступного голоса.', true);
     $('recover-voice').hidden = false;
@@ -751,12 +938,10 @@ async function start() {
       voiceFailed = false;
       if (attempt !== generation) return;
     }
-    const tab = await initialTab;
-    if (attempt !== generation) return;
-    if (!tab?.id || !DubDojoCore.allowed(tab.url))
-      throw new Error('Откройте видео YouTube или урок Udemy и нажмите значок DubDojo в этой вкладке.');
     $('model-state').textContent = t('Готов');
     $('download').hidden = true;
+    const tab = await tabWithAccess(await initialTab, () => attempt === generation);
+    if (attempt !== generation) return;
     $('player-state').textContent = t('Подключаем…');
     $('captions-state').textContent = t('Ждём субтитры');
     status('Подключаем вкладку с видео…');
@@ -804,9 +989,11 @@ function displayDiagnostics({ player, captions, embed }) {
   const states = {
     received: syncMode() ? 'Получены с таймкодами' : 'Субтитры получены',
     ahead: 'Получены с таймкодами',
+    preparing: 'Готовим перевод этого места…',
     webvtt: 'Получены с таймкодами',
     transcript: 'Получены из расшифровки',
     'loading-vtt': 'Читаем таймкоды субтитров Udemy…',
+    'loading-transcript': 'Читаем расшифровку видео…',
     'waiting-track': 'Ждём расшифровку',
     'waiting-duration': 'Дождитесь загрузки длительности видео.',
     paused: 'Включите видео в плеере.',
@@ -831,9 +1018,7 @@ function displayDiagnostics({ player, captions, embed }) {
   if (embed) {
     embeddedVideo = embed;
     $('open-youtube').hidden = false;
-    status(
-      'Здесь вставлен ролик YouTube. Откройте его на YouTube, включите английские CC и нажмите значок DubDojo.',
-    );
+    status('Здесь вставлен ролик YouTube. Откройте его на YouTube, включите CC и нажмите значок DubDojo.');
     return;
   }
   if (!player)
@@ -843,10 +1028,13 @@ function displayDiagnostics({ player, captions, embed }) {
         : 'HTML5-видео пока не найдено. Если плеер встроен, попробуйте открыть его отдельной вкладкой.',
     );
   else if (captions === 'language') status(wrongLanguage);
-  else if (['waiting-duration', 'paused', 'loading-vtt'].includes(captions)) status(states[captions]);
+  else if (
+    ['waiting-duration', 'paused', 'loading-vtt', 'loading-transcript', 'preparing'].includes(captions)
+  )
+    status(states[captions]);
   else if (captions === 'ahead') status('Следующие фразы готовятся заранее, поэтому голос читает подряд.');
   else if (voiceMode() && site === 'www.youtube.com' && ['received', 'gap'].includes(captions))
-    status('Чтобы голос читал подряд, откройте описание видео и нажмите «Показать текст видео».');
+    status('Расшифровка этого видео не найдена, поэтому оно может замедляться и ждать голос.');
   else if (captions === 'received' || captions === 'gap') status('Управляйте паузой и перемоткой в плеере.');
   else {
     $('import-instead').hidden = !!importedTrack;
@@ -855,16 +1043,16 @@ function displayDiagnostics({ player, captions, embed }) {
       status(
         waitingForTrack
           ? 'Полной дорожки пока нет. Переводите текущие субтитры или импортируйте SRT/VTT.'
-          : 'Включите английские CC в плеере или импортируйте SRT/VTT.',
+          : 'Включите в плеере CC на языке видео ({lang}) или импортируйте SRT/VTT.',
       );
       return;
     }
     status(
       waitingForTrack
         ? site !== 'www.youtube.com' && site
-          ? 'Включите английские CC и откройте расшифровку рядом с видео.'
-          : 'Откройте описание видео, нажмите «Показать текст видео» и выберите английский язык.'
-        : 'Включите английские CC и запустите видео.',
+          ? 'Включите CC на языке видео ({lang}) и откройте расшифровку рядом с видео.'
+          : 'Откройте описание видео, нажмите «Показать текст видео» и выберите язык видео ({lang}).'
+        : 'Включите CC на языке видео ({lang}) и запустите видео.',
     );
   }
 }
@@ -887,6 +1075,24 @@ $('use-live-captions').addEventListener('click', () => {
   $('mode').value = 'text';
   return start();
 });
+// The page closes its connection before the message about another video arrives.
+let lastLesson = null;
+// The next video of a course or a playlist starts without another click.
+async function continueWithNextVideo(message) {
+  const { id: previous, tabId } = lastLesson;
+  stop(false);
+  const attempt = generation;
+  status('Открыто другое видео. Перевод продолжится сам.');
+  for (let tries = 0; tries < 10; tries++) {
+    // The old player stays on the page for a moment after the address changes.
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    const tab = await activeTab();
+    if (attempt !== generation || tab?.id !== tabId) break;
+    const next = DubDojoLessonCore.lessonIdentity(tab.url)?.id;
+    if (tries > 0 && next && next !== previous) return start();
+  }
+  if (attempt === generation) status(message, true);
+}
 function handleMessage(message) {
   if (message.requestId !== requestId) return;
   if (message.type === 'CONNECTED') {
@@ -899,6 +1105,7 @@ function handleMessage(message) {
     running = true;
     connecting = false;
     activeLesson = message.lesson;
+    lastLesson = { id: message.lesson?.id, tabId: message.tabId };
     waitingForTrack = syncMode();
     if (waitingForTrack) setPhase('preparing', 'Ждём субтитры', 'Ищем дорожку субтитров открытого видео…');
     else setPhase('waiting', 'Ждём субтитры', 'Включите видео в плеере.');
@@ -919,7 +1126,7 @@ function handleMessage(message) {
       option.value = String(player.index);
       const title = t('Видео {0}', player.index + 1);
       const duration = player.duration > 0 ? DubDojoLessonCore.timestamp(player.duration).split('.')[0] : '';
-      const captions = player.hasSourceCC ? 'CC EN' : '';
+      const captions = player.hasSourceCC ? 'CC ' + readPair().sourceLanguage.toUpperCase() : '';
       option.textContent = [title, captions, duration, player.label].filter(Boolean).join(' · ');
       select.append(option);
     }
@@ -955,6 +1162,8 @@ function handleMessage(message) {
     $('translated').textContent = t('Переводим…');
     pipeline.push(message);
     if (!importedTrack) void checkHeardLanguage(message.text);
+  } else if (message.type === 'AHEAD' && running && message.session === session) {
+    void prepareAhead(message.lines);
   } else if (message.type === 'RESET') {
     clearCue();
     pipeline.clear();
@@ -970,7 +1179,7 @@ function handleMessage(message) {
       saveCaptionSettings(false);
     }
   } else if (message.type === 'SPEAK') void playPiper(message);
-  else if (message.type === 'SPEECH_STOP') piper.stop();
+  else if (message.type === 'SPEECH_STOP') piper.silence();
   else if (message.type === 'TEST_DONE') {
     testing = false;
     controls();
@@ -979,6 +1188,10 @@ function handleMessage(message) {
     stop(false, true);
     resumeNotice('Связь с уроком прервалась. Запустите перевод ещё раз.');
   } else if (message.type === 'ERROR') {
+    if (message.changed && lastLesson && !syncMode() && !importedTrack) {
+      void continueWithNextVideo(message.message);
+      return;
+    }
     const preview = testing;
     stop(false);
     if (preview) previewStatus(message.message);
@@ -1017,7 +1230,7 @@ async function checkModel() {
       ready === 'unavailable'
         ? 'Выбранная языковая пара недоступна на этом компьютере.'
         : ready === 'available'
-          ? 'Включите английские CC в плеере.'
+          ? 'Откройте видео и нажмите «Начать перевод».'
           : 'При запуске Chrome скачает языковую модель.',
     );
   } catch {
@@ -1032,10 +1245,12 @@ void (async () => {
     'voice',
     'rate',
     'captions',
+    'sourceLanguage',
     'targetLanguage',
     'translationGlossary',
     'uiLanguage',
     'originalLevel',
+    'firstRun',
   ]);
   // Do not overwrite settings if the user has already started interacting.
   if (!settingsTouched && !generation && !requestId) {
@@ -1050,13 +1265,19 @@ void (async () => {
     $('caption-reset-position').disabled = !overlayPosition;
   }
   if (generation || requestId) return;
-  setLanguage(saved.uiLanguage);
+  setLanguage(saved.uiLanguage ?? chrome.i18n.getUILanguage().split('-')[0]);
+  guiding = saved.firstRun === true;
+  $('quick-start').open = guiding;
   $('translation-glossary').value =
     typeof saved.translationGlossary === 'string' ? saved.translationGlossary : '';
   if (['voice', 'text-synchronized'].includes(saved.mode)) $('mode').value = saved.mode;
   if ([0, 0.1, 0.2, 0.4, 0.6, 1].includes(saved.originalLevel))
     $('original-level').value = String(saved.originalLevel);
-  if (!modelCheck) $('target-language').value = languagePair(saved).targetLanguage;
+  if (!modelCheck) {
+    const pair = languagePair(saved);
+    $('source-language').value = pair.sourceLanguage;
+    $('target-language').value = pair.targetLanguage;
+  }
   preferredVoice = typeof saved.voice === 'string' ? saved.voice : '';
   if (
     saved.rate !== undefined &&

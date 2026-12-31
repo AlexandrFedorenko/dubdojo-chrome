@@ -4,7 +4,15 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 const turn = () => new Promise((resolve) => setImmediate(resolve));
-function harness({ create, translate, saved = {}, sessionVoices, detect, downloaded = [] } = {}) {
+function harness({
+  uiLanguage = 'en-US',
+  create,
+  translate,
+  saved = {},
+  sessionVoices,
+  detect,
+  downloaded = [],
+} = {}) {
   const nodes = {},
     sent = [],
     stored = [],
@@ -84,6 +92,7 @@ function harness({ create, translate, saved = {}, sessionVoices, detect, downloa
       },
     },
     i18n: {
+      getUILanguage: () => uiLanguage,
       detectLanguage:
         detect ?? (async () => ({ isReliable: true, languages: [{ language: 'en', percentage: 99 }] })),
     },
@@ -134,6 +143,11 @@ function harness({ create, translate, saved = {}, sessionVoices, detect, downloa
     lessonPorts.push(port);
     return port;
   };
+  const badges = [];
+  chrome.action = {
+    setBadgeText: async ({ text }) => badges.push(text),
+    setBadgeBackgroundColor: async () => {},
+  };
   chrome.tabs = {
     connect: connectLesson,
     query: async () => [{ id: 7, url: 'https://www.youtube.com/watch?v=abcdefghijk' }],
@@ -179,6 +193,7 @@ function harness({ create, translate, saved = {}, sessionVoices, detect, downloa
     'translation.js',
     'lesson-preparation.js',
     'panel-channel.js',
+    'speech-samples.js',
     'panel.js',
   ])
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context);
@@ -188,6 +203,7 @@ function harness({ create, translate, saved = {}, sessionVoices, detect, downloa
     get,
     sent,
     stored,
+    badges,
     translator,
     channels,
     voicesChanged: () => voicesChanged(),
@@ -619,7 +635,7 @@ test('captions in another language stop the lesson with an explanation', async (
   });
   await turn();
   await turn();
-  assert.match(h.get('status').textContent, /английские CC/);
+  assert.match(h.get('status').textContent, /другом языке: испанский/);
   assert.equal(h.get('stop').hidden, true);
 });
 test('prepared subtitles translate repeated lines once and start from the panel', async () => {
@@ -773,11 +789,23 @@ test('the next phrases are translated and voiced while the current one is spoken
     prepared.push(text);
   };
   await start(h);
-  h.receive({ type: 'CUE', session: 'lesson', seq: 1, text: 'One', ahead: ['Two', 'Three'] });
+  h.receive({ type: 'CUE', session: 'lesson', seq: 1, text: 'One' });
+  h.receive({
+    type: 'AHEAD',
+    session: 'lesson',
+    lines: [
+      { start: 5, text: 'Two' },
+      { start: 9, text: 'Three' },
+    ],
+  });
   await turn();
   await turn();
-  assert.deepEqual(prepared, ['RU One', 'RU Two', 'RU Three']);
-  h.receive({ type: 'CUE', session: 'lesson', seq: 2, text: 'Two', ahead: ['Three'] });
+  assert.deepEqual(prepared, ['RU Two', 'RU Three']);
+  assert.deepEqual(
+    h.sent.filter((item) => item.type === 'READY').map(({ start }) => start),
+    [5, 9],
+  );
+  h.receive({ type: 'CUE', session: 'lesson', seq: 2, text: 'Two' });
   await turn();
   await turn();
   assert.deepEqual(requested, ['One', 'Two', 'Three']);
@@ -807,4 +835,217 @@ test('a late refresh cannot replace the most recent voice list', async () => {
   complete([]);
   await turn();
   assert.equal(h.get('voice').value, 'Milena');
+});
+
+test('the panel follows the Chrome language until another one is chosen', async () => {
+  for (const [uiLanguage, saved, expected] of [
+    ['uk', undefined, 'uk'],
+    ['ru-RU', undefined, 'ru'],
+    ['de', undefined, 'en'],
+    ['ru', 'en', 'en'],
+  ]) {
+    const h = harness({ uiLanguage, saved: { uiLanguage: saved } });
+    await turn();
+    assert.equal(h.get('ui-language').value, expected);
+    // An update must not change the translation language of an existing user.
+    assert.equal(h.get('target-language').value, 'ru');
+  }
+});
+
+test('the guide is open for a new user until the first translated phrase', async () => {
+  const existing = harness();
+  await turn();
+  assert.equal(existing.get('quick-start').open, false);
+  const h = harness({ saved: { firstRun: true } });
+  await start(h);
+  assert.equal(h.get('quick-start').open, true);
+  assert.equal(
+    h.stored.some((value) => value.firstRun === false),
+    false,
+  );
+  h.receive({ type: 'CUE', session: 'lesson', seq: 1, text: 'Hello' });
+  await turn();
+  assert.equal(h.stored.filter((value) => value.firstRun === false).length, 1);
+});
+
+test('each mode is explained and the voice download is announced once', async () => {
+  const h = harness({ saved: { voice: 'dubdojo:piper-denis' } });
+  await turn();
+  await turn();
+  assert.match(h.get('mode-hint').textContent, /по ходу просмотра/);
+  h.get('mode').value = 'voice';
+  h.change('mode');
+  assert.match(h.get('mode-hint').textContent, /не успевает.*63 МБ/);
+  const ready = harness({ saved: { mode: 'voice', voice: 'dubdojo:piper-denis' }, downloaded: ['denis'] });
+  await turn();
+  await turn();
+  assert.doesNotMatch(ready.get('mode-hint').textContent, /63 МБ/);
+  assert.equal(ready.get('test-voice').hidden, false);
+});
+
+test('a voice chosen while the list is loading stays selected', async () => {
+  let complete;
+  let calls = 0;
+  const h = harness({
+    saved: { voice: 'dubdojo:piper-denis' },
+    sessionVoices: () =>
+      ++calls === 1 ? Promise.resolve([]) : new Promise((resolve) => (complete = resolve)),
+  });
+  await turn();
+  await turn();
+  h.voicesChanged();
+  h.get('voice').value = 'dubdojo:piper-dmitri';
+  h.change('voice');
+  complete([]);
+  await turn();
+  await turn();
+  assert.equal(h.get('voice').value, 'dubdojo:piper-dmitri');
+});
+
+test('a large voice shows its size and asks for a fast computer', async () => {
+  const h = harness({ saved: { targetLanguage: 'uk', mode: 'voice', voice: 'dubdojo:piper-mykyta' } });
+  await turn();
+  await turn();
+  assert.equal(h.get('voice').value, 'dubdojo:piper-mykyta');
+  assert.match(h.get('mode-hint').textContent, /114 МБ/);
+  assert.match(h.get('voice-size').textContent, /114 МБ/);
+  assert.match(h.get('voice-info').textContent, /быстрый компьютер/);
+});
+
+test('any two languages can be chosen and the same one is never used twice', async () => {
+  const h = harness({ saved: { sourceLanguage: 'es', targetLanguage: 'de' } });
+  await turn();
+  await h.click('start');
+  const message = h.sent.find((item) => item.type === 'CONNECT');
+  assert.equal(message.sourceLanguage, 'es');
+  assert.equal(message.targetLanguage, 'de');
+  h.click('stop');
+  h.get('target-language').value = 'es';
+  h.change('target-language');
+  assert.equal(h.get('source-language').value, 'en');
+  assert.equal(h.stored.at(-1).sourceLanguage, 'en');
+  assert.equal(h.stored.at(-1).targetLanguage, 'es');
+});
+
+test('a voice is heard before the download and can be deleted afterwards', async () => {
+  const h = harness({ saved: { voice: 'dubdojo:piper-natasha' } });
+  await turn();
+  await turn();
+  const played = [];
+  h.context.Audio = class {
+    constructor(file) {
+      played.push(file);
+    }
+    play() {
+      return Promise.resolve();
+    }
+    pause() {
+      this.paused = true;
+    }
+  };
+  h.click('test-voice');
+  assert.deepEqual(played, ['samples/natasha.m4a']);
+  assert.equal(
+    h.sent.some((item) => item.type === 'TEST_VOICE'),
+    false,
+  );
+  assert.equal(h.get('test-voice').textContent, 'Остановить пробу');
+  h.click('test-voice');
+  assert.equal(h.get('test-voice').textContent, 'Послушать голос');
+  const saved = harness({ saved: { voice: 'dubdojo:piper-denis' }, downloaded: ['denis'] });
+  await turn();
+  await turn();
+  assert.equal(saved.get('delete-voice').hidden, false);
+  const removed = [];
+  vm.runInContext('piper', saved.context).remove = async (name) => removed.push(name);
+  await saved.click('delete-voice');
+  assert.deepEqual(removed, ['dubdojo:piper-denis']);
+  assert.equal(saved.get('delete-voice').hidden, true);
+  assert.equal(saved.get('voice-download').hidden, false);
+});
+
+test('every translation language has a voice sample and every text is translated', () => {
+  const h = harness();
+  const { languages, piperVoices } = h.context.DubDojoCore;
+  for (const language of languages) assert.ok(h.context.DubDojoSpeechSamples[language], language);
+  for (const { voiceName } of piperVoices)
+    assert.ok(
+      fs.existsSync(path.join(__dirname, '..', 'samples', voiceName.split('-').at(-1) + '.m4a')),
+      voiceName,
+    );
+  for (const file of ['panel.html', 'welcome.html']) {
+    const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/<script.*/s, '');
+    const parts = [...text.matchAll(/>([^<>]+)</g)].map((match) => match[1].trim());
+    for (const part of parts.filter(
+      (value) => /[а-яё]/i.test(value) && !/^(Русский|Українська)$/.test(value),
+    ))
+      assert.doesNotMatch(h.context.DubDojoLocale.translate('en', part), /[а-яё]/i, file + ': ' + part);
+  }
+});
+
+test('Start waits for the toolbar icon and then continues without a second click', async () => {
+  const h = harness();
+  await turn();
+  const video = 'https://www.youtube.com/watch?v=abcdefghijk';
+  let tab = { id: 7 };
+  h.context.chrome.tabs.query = async () => [tab];
+  const starting = h.click('start');
+  await turn();
+  await turn();
+  assert.equal(h.get('workflow-title').textContent, 'Нажмите значок DubDojo вверху');
+  assert.equal(h.get('access-icon').hidden, false);
+  assert.deepEqual(h.badges, ['!']);
+  assert.equal(
+    h.sent.some((item) => item.type === 'CONNECT'),
+    false,
+  );
+  tab = { id: 7, url: video };
+  await starting;
+  assert.equal(h.sent.find((item) => item.type === 'CONNECT').expectedUrl, video);
+  assert.equal(h.get('access-icon').hidden, true);
+  assert.deepEqual(h.badges, ['!', '']);
+});
+
+test('waiting for the toolbar icon can be cancelled', async () => {
+  const h = harness();
+  await turn();
+  h.context.chrome.tabs.query = async () => [{ id: 7 }];
+  const starting = h.click('start');
+  await turn();
+  await turn();
+  h.click('stop');
+  await starting;
+  assert.deepEqual(h.badges, ['!', '']);
+  assert.equal(h.get('start').disabled, false);
+  assert.equal(
+    h.sent.some((item) => item.type === 'CONNECT'),
+    false,
+  );
+});
+
+test('the next video continues without another click', async () => {
+  const h = harness();
+  await start(h);
+  h.context.chrome.tabs.query = async () => [{ id: 7, url: 'https://www.youtube.com/watch?v=ABCDEFGHIJK' }];
+  vm.runInContext(
+    "lastLesson = { id: 'https://www.youtube.com/watch?v=abcdefghijk', tabId: 7 }; stop(false, true)",
+    h.context,
+  );
+  h.context.setTimeout = (run) => setImmediate(run);
+  h.receive({ type: 'ERROR', message: 'Открыто другое видео. Запустите перевод ещё раз.', changed: true });
+  for (let i = 0; i < 12; i++) await turn();
+  const connects = h.sent.filter((item) => item.type === 'CONNECT');
+  assert.equal(connects.length, 2);
+  assert.match(connects[1].expectedUrl, /ABCDEFGHIJK/);
+});
+
+test('a long translation is read a little faster and never above a quarter', () => {
+  const h = harness();
+  const rate = (text, room) => vm.runInContext(`fittedRate(${JSON.stringify(text)}, ${room})`, h.context);
+  const usual = rate('a'.repeat(30), 10);
+  assert.ok(rate('b'.repeat(60), 3.5 / usual) > usual);
+  assert.ok(rate('c'.repeat(300), 1) <= usual * 1.25 + 1e-9);
+  assert.equal(rate('d'.repeat(30), undefined), usual);
+  // A phrase prepared ahead keeps its rate, so its sound is reused.
+  assert.equal(rate('a'.repeat(30), 0.5), usual);
 });

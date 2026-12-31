@@ -7,7 +7,7 @@
 [![ONNX Runtime](https://img.shields.io/badge/ONNX-Runtime-005CED?logo=onnx&logoColor=white)](piper/NOTICE.txt)
 [![License GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-22A06B)](LICENSE)
 
-**Watch English tutorials with subtitles or voice-over in Russian or Ukrainian.**
+**Watch video lessons with subtitles or voice-over in your language.**
 
 DubDojo is a free Chrome extension for YouTube and Udemy. Chrome translates captions on your device. Piper and installed system voices read them aloud locally. No DubDojo account, subscription or API key is required.
 
@@ -32,18 +32,19 @@ DubDojo is a free Chrome extension for YouTube and Udemy. Chrome translates capt
 ## Features
 
 - **Live subtitles** show the translation over the video and the original next to it when enabled.
-- **Local voice-over** uses Denis, Dmitri, Lada or a system voice. With subtitle timings available, DubDojo prepares up to two phrases ahead.
+- **Local voice-over** uses seven Piper voices for Russian and Ukrainian, or a system voice for any language. Voices can be previewed before the download and deleted later. With subtitle timings available, DubDojo prepares up to eight phrases ahead and slows the video a little when the voice falls behind.
+- **Any language pair** of Chrome Translator, more than 30 languages. English to Russian is the default.
 - **Prepared subtitles** let you compare both languages, jump to a line and export a translated SRT when timestamps are available.
-- **SRT and VTT import** lets you supply an English caption track. A glossary helps keep technical terms consistent across a lesson.
+- **SRT and VTT import** lets you supply a caption track. A glossary helps keep technical terms consistent across a lesson.
 
 ## Install locally
 
 1. Use desktop Chrome 138 or later with Chrome Translator available. Clone the repository or download and extract its source.
 2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the directory containing `manifest.json`.
-3. Open a YouTube watch page or a Udemy lesson with English captions. Click DubDojo, choose a translation language and mode, then click **Start translating**.
+3. Open a YouTube watch page or a Udemy lesson with captions. Click DubDojo, choose the video language, the translation language and a mode, then click **Start translating**.
 4. Click **Stop** or close the panel to clear DubDojo's subtitles and restore the original audio.
 
-Chrome may download a language pack on first use. Piper downloads roughly 63 MB per selected voice. Other HTML5 players have experimental support. [Compatibility and test results](docs/verification.md)
+Chrome may download a language pack on first use. Piper downloads 63 or 114 MB per selected voice. Other HTML5 players have experimental support. [Compatibility and test results](docs/verification.md)
 
 ## Architecture and development
 

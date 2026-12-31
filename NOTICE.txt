@@ -3,6 +3,7 @@ Copyright (C) 2026 DubDojo contributors
 
 You may redistribute and modify DubDojo under the GNU General Public License,
 version 3 only. This software comes without any warranty. See LICENSE.
+Source code: https://github.com/AlexandrFedorenko/dubdojo-chrome
 
 The extension includes the editable JavaScript, HTML and CSS. The matching
 DubDojo-Chrome-<version>-Source.zip includes the packaging scripts, tests,

@@ -84,6 +84,15 @@ async function withChrome(work) {
       path: process.env.DUBDOJO_QA_PATH || join(__dirname, '..'),
     });
     const panelUrl = 'chrome-extension://' + extension + '/panel.html';
+    // A new installation opens the welcome page. Close it, so that it does not cover the tested tab.
+    const welcome = 'chrome-extension://' + extension + '/welcome.html';
+    let page;
+    for (let i = 0; i < 50 && !page; i++) {
+      if (i) await new Promise((resolve) => setTimeout(resolve, 100));
+      page = (await cdp('Target.getTargets')).targetInfos.find((target) => target.url === welcome);
+    }
+    if (page) await cdp('Target.closeTarget', { targetId: page.targetId });
+    else if (process.env.DUBDOJO_QA_WELCOME !== '0') throw new Error('The welcome page did not open');
     // Click the toolbar icon on the video tab, then drive the same panel document in a background tab.
     async function openPanel(video, url) {
       await cdp('Target.activateTarget', { targetId: video.targetId });

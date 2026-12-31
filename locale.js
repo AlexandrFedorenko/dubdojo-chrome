@@ -1,11 +1,18 @@
 (function (root) {
   const phrases = {
-    Озвучка: ['Voice-over', 'Озвучення'],
-    'Этот голос нужно один раз скачать, 63 МБ. Потом он работает без интернета.': [
-      'Download this voice once, 63 MB. Then it works offline.',
-      'Цей голос потрібно один раз завантажити, 63 МБ. Потім він працює без інтернету.',
+    'Этому голосу нужен быстрый компьютер. Если видео часто ждёт озвучку, выберите другой.': [
+      'This voice needs a fast computer. If the video often waits for it, choose another one.',
+      'Цьому голосу потрібен швидкий комп’ютер. Якщо відео часто чекає на озвучення, виберіть інший.',
     ],
-    'Скачать и послушать': ['Download and preview', 'Завантажити й послухати'],
+    Наташа: ['Natasha', 'Наташа'],
+    Татьяна: ['Tetiana', 'Тетяна'],
+    Никита: ['Mykyta', 'Микита'],
+    Алекса: ['Oleksa', 'Олекса'],
+    Озвучка: ['Voice-over', 'Озвучення'],
+    'Этот голос нужно один раз скачать, {0} МБ. Потом он работает без интернета.': [
+      'Download this voice once, {0} MB. Then it works offline.',
+      'Цей голос потрібно один раз завантажити, {0} МБ. Потім він працює без інтернету.',
+    ],
     'Как добавить системные голоса': ['How to add system voices', 'Як додати системні голоси'],
     'Как добавить голоса macOS или Windows.': [
       'How to add macOS or Windows voices.',
@@ -30,19 +37,6 @@
       'The next phrases are prepared in advance, so the voice reads without gaps.',
       'Наступні фрази готуються заздалегідь, тому голос читає поспіль.',
     ],
-    'Чтобы голос читал подряд, откройте описание видео и нажмите «Показать текст видео».': [
-      'For voice-over without gaps, open the video description and click Show transcript.',
-      'Щоб голос читав поспіль, відкрийте опис відео й натисніть «Показати текст відео».',
-    ],
-    'Mac: «Системные настройки» → «Универсальный доступ» → «Устный контент» → «Системный голос» → «Управлять голосами». Скачайте русский или украинский голос.':
-      [
-        'Mac: System Settings → Accessibility → Spoken Content (Read & Speak) → System voice → Manage Voices. Download a Russian or Ukrainian voice.',
-        'Mac: «Системні параметри» → «Доступність» → «Озвучення вмісту» → «Системний голос» → «Керувати голосами». Завантажте російський або український голос.',
-      ],
-    'Windows: «Параметры» → «Время и язык» → «Речь» → «Добавить голоса». Выберите русский или украинский.': [
-      'Windows: Settings → Time & language → Speech → Add voices. Choose Russian or Ukrainian.',
-      'Windows: «Параметри» → «Час і мова» → «Мовлення» → «Додати голоси». Виберіть російську або українську.',
-    ],
     'Затем нажмите «Обновить голоса». Если голос не появился, перезапустите Chrome.': [
       'Then click Refresh voices. If the voice does not appear, restart Chrome.',
       'Потім натисніть «Оновити голоси». Якщо голос не з’явився, перезапустіть Chrome.',
@@ -53,11 +47,6 @@
     Дмитрий: ['Dmitri', 'Дмитро'],
     Лада: ['Lada', 'Лада'],
     'Открыть на YouTube': ['Open on YouTube', 'Відкрити на YouTube'],
-    'Здесь вставлен ролик YouTube. Откройте его на YouTube, включите английские CC и нажмите значок DubDojo.':
-      [
-        'This page embeds a YouTube video. Open it on YouTube, turn on English CC and click the DubDojo icon.',
-        'Тут вставлено відео YouTube. Відкрийте його на YouTube, увімкніть англійські CC й натисніть значок DubDojo.',
-      ],
     'Полной дорожки пока нет. Переводите текущие субтитры или импортируйте SRT/VTT.': [
       'No complete caption track yet. Translate live captions or import an SRT or VTT file.',
       'Повної доріжки поки немає. Перекладайте поточні субтитри або імпортуйте SRT чи VTT.',
@@ -72,66 +61,24 @@
     ],
     'Выберите видео на странице': ['Choose a video on this page', 'Виберіть відео на сторінці'],
     'Видео {0}': ['Video {0}', 'Відео {0}'],
-    'Включите английские CC в плеере или импортируйте SRT/VTT.': [
-      'Turn on English CC in the player or import an SRT or VTT file.',
-      'Увімкніть англійські CC у плеєрі або імпортуйте SRT чи VTT.',
-    ],
-    'На других сайтах попробуйте видео с английскими CC. Если они не читаются, загрузите свой файл SRT или VTT в настройках.':
-      [
-        'On other sites, try a video with English CC. If they cannot be read, load your own SRT or VTT file in Settings.',
-        'На інших сайтах спробуйте відео з англійськими CC. Якщо вони не читаються, завантажте свій файл SRT або VTT у налаштуваннях.',
-      ],
     'Откройте видео YouTube или урок Udemy и нажмите значок DubDojo в этой вкладке.': [
       'Open a YouTube video or a Udemy lesson and click the DubDojo icon in that tab.',
       'Відкрийте відео YouTube або урок Udemy й натисніть значок DubDojo в цій вкладці.',
-    ],
-    'Откройте видео YouTube или урок Udemy, включите английские субтитры CC и нажмите значок DubDojo.': [
-      'Open a YouTube video or a Udemy lesson, turn on English CC and click the DubDojo icon.',
-      'Відкрийте відео YouTube або урок Udemy, увімкніть англійські субтитри CC й натисніть значок DubDojo.',
-    ],
-    'Для подготовленных субтитров откройте расшифровку. На YouTube она находится в описании видео, на Udemy — рядом с плеером.':
-      [
-        'For prepared subtitles, open the transcript. On YouTube it is in the video description, on Udemy it is next to the player.',
-        'Для підготовлених субтитрів відкрийте розшифровку. На YouTube вона в описі відео, на Udemy — поруч із плеєром.',
-      ],
-    'Включите английские CC и откройте расшифровку рядом с видео.': [
-      'Turn on English CC and open the transcript next to the video.',
-      'Увімкніть англійські CC й відкрийте розшифровку поруч із відео.',
     ],
     'Читаем таймкоды субтитров Udemy…': [
       'Reading Udemy caption timestamps…',
       'Зчитуємо часові позначки субтитрів Udemy…',
     ],
     'Получены из расшифровки': ['Transcript received', 'Розшифровку отримано'],
-    'Субтитры на другом языке. Выберите английские CC в меню плеера и запустите перевод ещё раз.': [
-      'The captions are in another language. Choose English CC in the player menu and start again.',
-      'Субтитри іншою мовою. Виберіть англійські CC у меню плеєра й запустіть переклад ще раз.',
-    ],
     'Переведено {0} из {1} фрагментов · {2}%': [
       'Translated {0} of {1} segments · {2}%',
       'Перекладено {0} з {1} фрагментів · {2}%',
-    ],
-    'Введите короткую фразу на английском.': [
-      'Enter a short English phrase.',
-      'Введіть коротку фразу англійською.',
     ],
     'Ждём расшифровку': ['Waiting for the transcript', 'Чекаємо на текст відео'],
     'Идёт реклама': ['Ad playing', 'Триває реклама'],
     'Идёт реклама. Перевод продолжится после неё.': [
       'An ad is playing. Translation continues afterwards.',
       'Триває реклама. Переклад продовжиться після неї.',
-    ],
-    'Откройте описание видео, нажмите «Показать текст видео» и выберите английский язык.': [
-      'Open the video description, click “Show transcript” and choose English.',
-      'Відкрийте опис відео, натисніть «Показати текст відео» й виберіть англійську.',
-    ],
-    'Включите английские CC и запустите видео.': [
-      'Turn on English CC and play the video.',
-      'Увімкніть англійські CC й запустіть відео.',
-    ],
-    'Включите английские CC в плеере.': [
-      'Turn on English CC in the player.',
-      'Увімкніть англійські CC у плеєрі.',
     ],
     'Открыто другое видео. Запустите перевод ещё раз.': [
       'A different video is open. Start translation again.',
@@ -141,16 +88,6 @@
       'The translator returned an empty response.',
       'Перекладач повернув порожню відповідь.',
     ],
-    'Выберите язык перевода и режим, затем нажмите «Начать перевод». При первом запуске Chrome скачает языковой пакет.':
-      [
-        'Choose a language and mode, then click Start translating. Chrome downloads a language pack the first time.',
-        'Виберіть мову перекладу й режим, потім натисніть «Почати переклад». Під час першого запуску Chrome завантажить мовний пакет.',
-      ],
-    'Перевод работает на этом компьютере. Голос и вид субтитров можно выбрать в настройках.': [
-      'Translation runs on this computer. Choose the voice and caption style in Settings.',
-      'Переклад працює на цьому комп’ютері. Голос і вигляд субтитрів можна вибрати в налаштуваннях.',
-    ],
-    'Перевод с английского на': ['Translate English to', 'Переклад з англійської на'],
     'Перевод выполняет Chrome на этом компьютере. Текст субтитров никуда не отправляется.': [
       'Chrome translates on this computer. DubDojo does not send your captions anywhere.',
       'Переклад виконує Chrome на цьому комп’ютері. DubDojo нікуди не надсилає текст субтитрів.',
@@ -160,7 +97,6 @@
       'Add one term per line. For example,',
       'Додайте по одному терміну на рядок. Наприклад,',
     ],
-    'Английская фраза для проверки': ['English phrase to test', 'Англійська фраза для перевірки'],
     'Выберите файл с таймкодами для открытого видео. Затем вернитесь на вкладку «Урок» и запустите перевод.':
       [
         'Choose a timed file for the open video. Then return to the Video tab and start translation.',
@@ -466,17 +402,220 @@
       'Для вибраної мови немає доступного голосу.',
     ],
     'Показывать субтитры поверх видео': ['Show subtitles over the video', 'Показувати субтитри поверх відео'],
-    'Перетащите субтитры за ручку. Положение сохранится автоматически.': [
-      'Drag the subtitle handle. Its position is saved automatically.',
-      'Перетягніть субтитри за ручку. Положення збережеться автоматично.',
-    ],
     'Сбросить положение': ['Reset position', 'Скинути положення'],
     'Переместить субтитры': ['Move subtitles', 'Перемістити субтитри'],
     'Переместить субтитры мышью или стрелками': [
       'Move subtitles with the pointer or arrow keys',
       'Перемістити субтитри вказівником або клавішами зі стрілками',
     ],
-    'Лицензии и исходный код': ['Licenses and source code', 'Ліцензії та вихідний код'],
+    'Нажмите «Начать перевод» и запустите видео.': [
+      'Click Start translating and play the video.',
+      'Натисніть «Почати переклад» і запустіть відео.',
+    ],
+    'Перевод появляется на видео по ходу просмотра.': [
+      'The translation appears over the video as you watch.',
+      'Переклад з’являється на відео під час перегляду.',
+    ],
+    'При первом запуске скачается голос, {0} МБ.': [
+      'The voice is downloaded on first use, {0} MB.',
+      'Під час першого запуску завантажиться голос, {0} МБ.',
+    ],
+    'Исходный код': ['Source code', 'Вихідний код'],
+    'Сообщить о проблеме': ['Report a problem', 'Повідомити про проблему'],
+    Лицензии: ['Licenses', 'Ліцензії'],
+    'Здесь вставлен ролик YouTube. Откройте его на YouTube, включите CC и нажмите значок DubDojo.': [
+      'This page embeds a YouTube video. Open it on YouTube, turn on CC and click the DubDojo icon.',
+      'Тут вставлено відео YouTube. Відкрийте його на YouTube, увімкніть CC й натисніть значок DubDojo.',
+    ],
+    'Включите в плеере CC на языке видео ({lang}) или импортируйте SRT/VTT.': [
+      'Turn on CC in the video language ({lang}) or import an SRT or VTT file.',
+      'Увімкніть у плеєрі CC мовою відео ({lang}) або імпортуйте SRT чи VTT.',
+    ],
+    'Включите CC на языке видео ({lang}) и откройте расшифровку рядом с видео.': [
+      'Turn on CC in the video language ({lang}) and open the transcript next to the video.',
+      'Увімкніть CC мовою відео ({lang}) й відкрийте розшифровку поруч із відео.',
+    ],
+    'Субтитры на другом языке. Выберите CC на языке видео ({lang}) в меню плеера или измените «Язык видео».':
+      [
+        'The captions are in another language. Choose CC in the video language ({lang}) in the player menu or change Video language.',
+        'Субтитри іншою мовою. Виберіть CC мовою відео ({lang}) у меню плеєра або змініть «Мову відео».',
+      ],
+    'Похоже, субтитры на другом языке: {0}. Выберите его в поле «Язык видео».': [
+      'The captions seem to be in another language: {0}. Choose it in Video language.',
+      'Схоже, субтитри іншою мовою: {0}. Виберіть її в полі «Мова відео».',
+    ],
+    'Введите короткую фразу на языке видео.': [
+      'Enter a short phrase in the video language.',
+      'Введіть коротку фразу мовою відео.',
+    ],
+    'Откройте описание видео, нажмите «Показать текст видео» и выберите язык видео ({lang}).': [
+      'Open the video description, click Show transcript and choose the video language ({lang}).',
+      'Відкрийте опис відео, натисніть «Показати текст відео» й виберіть мову відео ({lang}).',
+    ],
+    'Включите CC на языке видео ({lang}) и запустите видео.': [
+      'Turn on CC in the video language ({lang}) and play the video.',
+      'Увімкніть CC мовою відео ({lang}) й запустіть відео.',
+    ],
+    'Язык видео': ['Video language', 'Мова відео'],
+    'Язык перевода': ['Translate to', 'Мова перекладу'],
+    'Фраза на языке видео для проверки': [
+      'Phrase to test, in the video language',
+      'Фраза мовою відео для перевірки',
+    ],
+    'Выберите язык видео, язык перевода и режим.': [
+      'Choose the video language, the translation language and a mode.',
+      'Виберіть мову відео, мову перекладу й режим.',
+    ],
+    'Где работает': ['Where it works', 'Де працює'],
+    'Проверенные сайты и условия для остальных.': [
+      'Tested sites and what other sites need.',
+      'Перевірені сайти й умови для інших.',
+    ],
+    'Проверено на YouTube, Udemy и Coursera.': [
+      'Tested on YouTube, Udemy and Coursera.',
+      'Перевірено на YouTube, Udemy та Coursera.',
+    ],
+    'Loom, Apple Developer и другие сайты должны работать, если:': [
+      'Loom, Apple Developer and other sites should work if:',
+      'Loom, Apple Developer та інші сайти мають працювати, якщо:',
+    ],
+    'видео находится на самой странице, а не во вставленном окне другого сайта;': [
+      'the video is on the page itself, not in an embedded frame from another site;',
+      'відео розміщене на самій сторінці, а не у вставленому вікні іншого сайту;',
+    ],
+    'у видео есть субтитры на выбранном языке или вы загрузили свой файл SRT или VTT;': [
+      'the video has captions in the chosen language, or you load your own SRT or VTT file;',
+      'відео має субтитри вибраною мовою або ви завантажили свій файл SRT чи VTT;',
+    ],
+    'адрес страницы начинается с https.': [
+      'the page address starts with https.',
+      'адреса сторінки починається з https.',
+    ],
+    'Не работает: YouTube Shorts и видео без субтитров, если нет своего файла.': [
+      'Not supported: YouTube Shorts, and videos without captions unless you have your own file.',
+      'Не працює: YouTube Shorts і відео без субтитрів, якщо немає власного файлу.',
+    ],
+    'Выбрать и послушать голос': ['Choose and preview a voice', 'Вибрати й послухати голос'],
+    'Скачать голос': ['Download voice', 'Завантажити голос'],
+    'Удалить голос с компьютера': ['Delete voice from this computer', 'Видалити голос із комп’ютера'],
+    'Голос удалён с компьютера.': [
+      'The voice was deleted from this computer.',
+      'Голос видалено з комп’ютера.',
+    ],
+    'Не удалось удалить голос.': ['Could not delete the voice.', 'Не вдалося видалити голос.'],
+    'Не удалось воспроизвести пример.': ['Could not play the sample.', 'Не вдалося відтворити приклад.'],
+    'Mac: «Системные настройки» → «Универсальный доступ» → «Устный контент» → «Системный голос» → «Управлять голосами». Скачайте голос на языке перевода. Там же его можно послушать.':
+      [
+        'Mac: System Settings → Accessibility → Spoken Content → System voice → Manage Voices. Download a voice in the translation language. You can also preview it there.',
+        'Mac: «Системні параметри» → «Доступність» → «Озвучений вміст» → «Системний голос» → «Керувати голосами». Завантажте голос мовою перекладу. Там само його можна послухати.',
+      ],
+    'Windows: «Параметры» → «Время и язык» → «Речь» → «Добавить голоса». Выберите язык перевода.': [
+      'Windows: Settings → Time & language → Speech → Add voices. Choose the translation language.',
+      'Windows: «Параметри» → «Час і мова» → «Мовлення» → «Додати голоси». Виберіть мову перекладу.',
+    ],
+    'Как начать': ['How to start', 'Як почати'],
+    'Чтобы слушать перевод': ['To listen to the translation', 'Щоб слухати переклад'],
+    'Выберите режим «Озвучка». Голос можно послушать до скачивания в настройках.': [
+      'Choose the Voice-over mode. You can preview a voice in Settings before downloading it.',
+      'Виберіть режим «Озвучення». Голос можна послухати в налаштуваннях до завантаження.',
+    ],
+    'Разработано Agendojo': ['Made by Agendojo', 'Розроблено Agendojo'],
+    'До скачивания звучит короткая запись на обычной скорости.': [
+      'Before the download you hear a short recording at normal speed.',
+      'До завантаження звучить короткий запис на звичайній швидкості.',
+    ],
+    'Откройте видео и нажмите значок DubDojo рядом с адресной строкой.': [
+      'Open a video and click the DubDojo icon next to the address bar.',
+      'Відкрийте відео й натисніть значок DubDojo поруч з адресним рядком.',
+    ],
+    'Закрепите значок: нажмите на пазл рядом с адресной строкой, затем на булавку рядом с DubDojo.': [
+      'Pin the icon: click the puzzle piece next to the address bar, then the pin next to DubDojo.',
+      'Закріпіть значок: натисніть на пазл поруч з адресним рядком, потім на шпильку поруч із DubDojo.',
+    ],
+    Инструкция: ['Guide', 'Інструкція'],
+    'Как запустить перевод и слушать его без пауз.': [
+      'How to start and how to listen without pauses.',
+      'Як запустити переклад і слухати його без пауз.',
+    ],
+    'Смотрите видео на своём языке': ['Watch videos in your language', 'Дивіться відео своєю мовою'],
+    'DubDojo переведёт субтитры и прочитает перевод вслух. Бесплатно и без регистрации.': [
+      'DubDojo translates the captions and reads them aloud. Free, no account needed.',
+      'DubDojo перекладе субтитри й прочитає переклад уголос. Безкоштовно й без реєстрації.',
+    ],
+    'Открыть DubDojo': ['Open DubDojo', 'Відкрити DubDojo'],
+    'Работает на YouTube, Udemy и Coursera.': [
+      'Works on YouTube, Udemy and Coursera.',
+      'Працює на YouTube, Udemy та Coursera.',
+    ],
+    'Панель открыта. Теперь откройте видео и нажмите значок DubDojo рядом с адресной строкой.': [
+      'The panel is open. Now open a video and click the DubDojo icon next to the address bar.',
+      'Панель відкрито. Тепер відкрийте відео й натисніть значок DubDojo поруч з адресним рядком.',
+    ],
+    'Перейти на YouTube': ['Go to YouTube', 'Перейти на YouTube'],
+    'Не видите значок? Нажмите на пазл рядом с адресной строкой и закрепите DubDojo.': [
+      'Can’t see the icon? Click the puzzle piece next to the address bar and pin DubDojo.',
+      'Не бачите значка? Натисніть на пазл поруч з адресним рядком і закріпіть DubDojo.',
+    ],
+    'Урок с переведёнными субтитрами, рядом панель DubDojo.': [
+      'A lesson with translated captions and the DubDojo panel beside it.',
+      'Урок із перекладеними субтитрами, поруч панель DubDojo.',
+    ],
+    'Нажмите значок DubDojo вверху': ['Click the DubDojo icon at the top', 'Натисніть значок DubDojo вгорі'],
+    'Он рядом с адресной строкой. Так Chrome разрешит доступ к этому видео, и перевод начнётся сам.': [
+      'It is next to the address bar. This lets Chrome give access to this video, and the translation starts by itself.',
+      'Він поруч з адресним рядком. Так Chrome дозволить доступ до цього відео, і переклад почнеться сам.',
+    ],
+    'Ждём нажатия на значок': ['Waiting for the icon', 'Чекаємо на значок'],
+    'Перетащите субтитры за ручку справа. Положение сохранится автоматически.': [
+      'Drag the subtitles by the handle on the right. The position is saved automatically.',
+      'Перетягніть субтитри за ручку праворуч. Положення збережеться автоматично.',
+    ],
+    'Кнопка слева на субтитрах открывает их в отдельном окне. Оно остаётся поверх других вкладок и программ.':
+      [
+        'The button on the left of the subtitles opens them in a separate window. It stays above other tabs and programs.',
+        'Кнопка ліворуч на субтитрах відкриває їх в окремому вікні. Воно лишається поверх інших вкладок і програм.',
+      ],
+    'Открыть субтитры в отдельном окне поверх всех вкладок': [
+      'Open the subtitles in a separate window above all tabs',
+      'Відкрити субтитри в окремому вікні поверх усіх вкладок',
+    ],
+    'На YouTube DubDojo сам прочитает расшифровку видео, и голос будет говорить без остановок. Если её нет, видео иногда замедляется или ждёт голос.':
+      [
+        'On YouTube, DubDojo reads the video transcript by itself, so the voice speaks without pauses. If there is no transcript, the video may slow down or wait for the voice.',
+        'На YouTube DubDojo сам прочитає розшифровку відео, і голос говоритиме без зупинок. Якщо її немає, відео іноді сповільнюється або чекає на голос.',
+      ],
+    'Расшифровка этого видео не найдена, поэтому оно может замедляться и ждать голос.': [
+      'No transcript was found for this video, so it may slow down and wait for the voice.',
+      'Розшифровку цього відео не знайдено, тому воно може сповільнюватися й чекати на голос.',
+    ],
+    'Голос читает перевод. Если голос не успевает, видео немного замедляется.': [
+      'A voice reads the translation. If the voice falls behind, the video slows down a little.',
+      'Голос читає переклад. Якщо голос не встигає, відео трохи сповільнюється.',
+    ],
+    'Сначала переводится весь текст видео, потом вы смотрите без задержек. Фразы можно сравнить и скачать в SRT.':
+      [
+        'The whole text of the video is translated first, then you watch without delays. You can compare phrases and download them as SRT.',
+        'Спочатку перекладається весь текст відео, потім ви дивитеся без затримок. Фрази можна порівняти й завантажити в SRT.',
+      ],
+    'Читаем расшифровку видео…': ['Reading the video transcript…', 'Читаємо розшифровку відео…'],
+    'Открыто другое видео. Перевод продолжится сам.': [
+      'Another video is open. The translation continues by itself.',
+      'Відкрито інше відео. Переклад продовжиться сам.',
+    ],
+    'На YouTube, Udemy и Coursera субтитры включатся сами. На других сайтах включите CC в плеере.': [
+      'On YouTube, Udemy and Coursera, captions turn on by themselves. On other sites, turn on CC in the player.',
+      'На YouTube, Udemy і Coursera субтитри ввімкнуться самі. На інших сайтах увімкніть CC у плеєрі.',
+    ],
+    'Откройте видео и нажмите «Начать перевод».': [
+      'Open a video and click Start translating.',
+      'Відкрийте відео й натисніть «Почати переклад».',
+    ],
+    'Готовим перевод… {0}%': ['Preparing the translation… {0}%', 'Готуємо переклад… {0}%'],
+    'Готовим перевод этого места…': [
+      'Preparing the translation for this part…',
+      'Готуємо переклад цього місця…',
+    ],
+    'Голос догоняет видео…': ['The voice is catching up…', 'Голос наздоганяє відео…'],
   };
   const translate = (language, phrase, ...values) => {
     const index = language === 'en' ? 0 : language === 'uk' ? 1 : -1;

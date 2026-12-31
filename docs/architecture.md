@@ -37,7 +37,7 @@ The diagram follows a live caption. System voices use Chrome TTS in the service 
 | Tab ownership, injection, speech and message delivery | [background.js](../background.js) | [background](../tests/background.test.cjs) |
 | Platform selectors and transcript extraction | [caption-sources.js](../caption-sources.js) | [content](../tests/content.test.cjs) |
 | Overlay, seeking and player events | [content.js](../content.js) | [content](../tests/content.test.cjs) |
-| Live translation queue, caption grouping, pause and volume restoration | [core.js](../core.js) | [core](../tests/core.test.cjs) |
+| Live translation queue, caption grouping, speed and volume restoration | [core.js](../core.js) | [core](../tests/core.test.cjs) |
 | Panel commands and controls | [panel.js](../panel.js) | [panel](../tests/panel.test.cjs) |
 | Service worker disconnects and reconnects | [panel-channel.js](../panel-channel.js) | [channel](../tests/panel-channel.test.cjs) |
 | Subtitle import, validation and export | [lesson-core.js](../lesson-core.js), [transcript-panel.js](../transcript-panel.js) | [lesson](../tests/lesson.test.cjs) |

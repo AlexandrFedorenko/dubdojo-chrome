@@ -1,6 +1,6 @@
 {
   "name": "dubdojo-chrome",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "license": "GPL-3.0-only",
   "description": "Translate English captions and play local voice-over on YouTube and Udemy.",

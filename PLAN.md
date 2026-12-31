@@ -1,14 +1,31 @@
-# Release plan
+# DubDojo Chrome — план
 
-DubDojo 1.0.3 is a local release candidate for desktop Chrome. The first release focuses on YouTube watch pages and Udemy lessons with English captions. Other HTML5 players are experimental.
+Версия 1.0.4 — кандидат. YouTube и Udemy — основные площадки. Другие сайты с HTML5-видео поддерживаются по возможности, цель — 10–20 площадок. Прежний кандидат сохранён в теге `v0.10.4`.
 
-## Before publication
+| Задача | Статус |
+| --- | --- |
+| Автоматические CC YouTube собираются в целые фразы | Сделано, проверено в настоящем плеере с тестовой дорожкой |
+| Системный голос выбирается после загрузки списка голосов | Сделано |
+| Служебная плашка YouTube и CC на другом языке не переводятся | Сделано |
+| Реклама посреди видео не прерывает подготовленные субтитры | Сделано, проверено на имитации плеера |
+| Разрешения только activeTab, scripting, sidePanel, tts, storage | Сделано |
+| Кнопка «Открыть на YouTube» для вставленных роликов | Сделано |
+| Piper внутри расширения, голос скачивается кнопкой, Денис и Лада по умолчанию | Сделано, Денис и Лада проверены в Chrome на Mac |
+| Озвучка подряд: следующие фразы готовятся, пока звучит текущая | Сделано при известных таймкодах. Расшифровка YouTube открывается сама, без неё остаются паузы |
+| Лицензирование встроенного eSpeak NG и доступ к соответствующим исходникам | GPL-3.0-only. Разместить [исходники выпуска](docs/licensing.md) и добавить ссылку в карточку до распространения |
+| Бесплатная версия | Без платежей, аккаунтов и аналитики. Ссылка и пост на Forge отложены до запуска сайта |
+| Уроки Udemy: текущие CC, расшифровка, загруженный страницей WebVTT | Возвращены, проверены на тестовой разметке |
+| Другие сайты: дорожка HTML5, SRT/VTT, выбор видео | Возвращены, проверены на тестовой странице |
+| Ручной прогон 10 видео YouTube и 3 уроков Udemy в обычном Chrome | Не сделан |
+| Windows 11 | Не проверена |
+| Политика конфиденциальности по публичному HTTPS и контакт поддержки | Сделано, текст обновить вместе с 1.0.4 |
+| Выпуск в магазине | 1.0.3 опубликована 19 декабря 2026 года, 1.0.4 готовится |
+| Любые языки Chrome Translator, примеры и удаление голосов, страница после установки | Сделано в 1.0.4 |
 
-- Complete the [manual checks](docs/platform-testing.md) on ordinary YouTube captions and Udemy lessons. Verify original volume restoration after Stop, seeking, navigation and closing the panel.
-- Check the [phonemizer source and build procedure](docs/licensing.md) against the bundled files.
-- Confirm that the [release archive](scripts/package_source.py) rebuilds the same Store ZIP.
-- Publish the corresponding source, privacy page and support contact as described in the [store checklist](docs/store-release.md).
+## Первая цель
 
-## After release
+500 пользователей без платной рекламы. Раз в неделю смотреть [статистику магазина](https://developer.chrome.com/docs/webstore/metrics), отдельно отмечать установки, удержание и обращения об ошибках. Число установок не показывает, сколько людей регулярно смотрят уроки. Встроенную аналитику не добавляем. После запуска Forge подготовить ссылку и статью с примерами использования.
 
-Prioritize reproducible playback and accessibility issues. Add a site to the supported list only after verifying the complete playback flow on that site.
+## После 1.0
+
+Составить список из 10–20 площадок и пройти каждую в обычном Chrome с включёнными английскими CC. Отдельные адаптеры писать там, где стандартной дорожки не хватает. В карточке магазина называть только проверенные площадки.

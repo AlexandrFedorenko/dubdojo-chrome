@@ -1,6 +1,4 @@
-@import './overlay-tokens.css';
-@font-face{font-family:'IBM Plex Sans';src:url('../assets/IBMPlexSans-Regular.ttf');font-weight:400}
-:host{all:initial;display:block;position:fixed;z-index:2147483646;pointer-events:none;font:16px/1.5 var(--font-sans);color:var(--text);text-align:center}
+:host{all:initial;display:block;position:fixed;z-index:2147483646;pointer-events:none;font:16px/1.5 "DubDojo Plex",var(--font-sans);color:var(--text);text-align:center}
 .caption{box-sizing:border-box;position:relative;padding:10px 38px;border:1px solid var(--border);border-left:2px solid var(--cyan);border-radius:var(--radius-md);background:color-mix(in srgb,var(--bg) var(--caption-background-strength,100%),transparent);font-size:var(--caption-size,18px);max-height:min(300px,52dvh);overflow:hidden}
 .caption[data-font="system"]{font-family:system-ui,sans-serif}
 .caption[data-font="serif"]{font-family:Georgia,serif}
@@ -16,4 +14,13 @@
 .grip:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
 .grip:active{cursor:grabbing}
 
+.float{position:absolute;top:4px;left:4px;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--radius-sm);color:var(--text-2);background:transparent;pointer-events:auto;cursor:pointer}
+.float::before{content:"";width:13px;height:10px;box-sizing:border-box;border:2px solid currentColor;border-radius:2px;background:linear-gradient(currentColor,currentColor) right 1px bottom 1px/5px 3px no-repeat}
+.float:hover,.float:focus-visible{background:var(--surface-2);color:var(--cyan)}
+.float:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
+:host([data-floating]){inset:0}
+:host([data-floating]) .caption{display:grid;align-content:center;height:100%;max-height:none;padding:12px 16px;border:0;overflow:auto}
+:host([data-floating]) button{display:none}
+.progress{margin-top:6px;font-size:max(12px,.72em);color:var(--text);font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000,0 0 1px #000}
+.progress i{display:block;width:0;height:3px;margin-top:5px;border-radius:2px;background:var(--cyan);transition:width .25s linear}
 [hidden]{display:none!important}

@@ -5,25 +5,65 @@
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 2000);
+  // Captions name sounds and speakers in brackets: [laughter], [Music], [ __ ]. They are not speech.
+  // Code such as items[index] or [0] stays.
+  const withoutSounds = (text) => {
+    const speech = normalize(
+      String(text || '')
+        .replace(/(?<![\p{L}\p{N}_)\]])[[【]([^\]】]{0,60})[\]】]/gu, (tag, inside) =>
+          /[\d"'=]/.test(inside) || !/^[\s_]*$|\p{L}{2}|[^\x00-\x7f]/u.test(inside) ? tag : ' ',
+        )
+        .replace(/[♪♫♬]|>>+/g, ' '),
+    );
+    return /^[(（][^()（）\d]{2,40}[)）]$/.test(speech) && speech.split(' ').length <= 3 ? '' : speech;
+  };
+  // A voice must not spell out the remaining brackets.
+  const spokenLetters = (text) => normalize(String(text || '').replace(/[[\]{}【】♪♫♬]+/g, ' '));
   const speechRate = (value) => {
     const n = Number(value);
     return Number.isFinite(n) ? Math.min(1.5, Math.max(0.75, n)) : 1;
   };
-  const targetLanguages = ['ru', 'uk'];
+  // Languages of Chrome's built-in translator. Chrome confirms each pair before the lesson starts.
+  const languages =
+    'ar bg bn cs da de el en es fi fr he hi hr hu id it ja kn ko lt mr nl no pl pt ro ru sk sl sv ta te th tr uk vi zh'.split(
+      ' ',
+    );
+  // Chinese, Japanese and Thai are written without spaces between words.
+  const unspaced = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}]/u;
+  const tokens =
+    /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}]\p{M}*|[^\s\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}]+/gu;
+  const joinText = (left, right) =>
+    left && right && !(unspaced.test(left.at(-1)) && unspaced.test(right[0]))
+      ? left + ' ' + right
+      : left + right;
   // Optional voices, best choice for each language first.
+  // These voices were trained with the first 154 sounds of the table and their own variation.
+  const ukrainianHigh = { lang: 'uk', symbols: 154, noise: [0.667, 0.8] };
   const piperVoices = [
     { voiceName: 'dubdojo:piper-denis', lang: 'ru', label: 'Денис' },
     { voiceName: 'dubdojo:piper-dmitri', lang: 'ru', label: 'Дмитрий' },
+    { voiceName: 'dubdojo:piper-natasha', lang: 'ru', label: 'Наташа' },
     { voiceName: 'dubdojo:piper-lada', lang: 'uk', label: 'Лада' },
+    { voiceName: 'dubdojo:piper-tetiana', label: 'Татьяна', ...ukrainianHigh },
+    { voiceName: 'dubdojo:piper-mykyta', label: 'Никита', ...ukrainianHigh },
+    { voiceName: 'dubdojo:piper-oleksa', label: 'Алекса', ...ukrainianHigh },
   ];
-  const languagePair = (value = {}) => ({
-    sourceLanguage: 'en',
-    targetLanguage: targetLanguages.includes(value.targetLanguage) ? value.targetLanguage : 'ru',
-  });
+  function languagePair(value = {}) {
+    const known = (language, fallback) => (languages.includes(language) ? language : fallback);
+    const sourceLanguage = known(value.sourceLanguage, 'en');
+    const targetLanguage = known(value.targetLanguage, 'ru');
+    return {
+      sourceLanguage,
+      targetLanguage:
+        targetLanguage !== sourceLanguage ? targetLanguage : sourceLanguage === 'en' ? 'ru' : 'en',
+    };
+  }
+  const languageAliases = { iw: 'he', nb: 'no', nn: 'no', in: 'id' };
   function matchesLanguage(tag, language) {
     const code = String(tag || '')
       .toLowerCase()
-      .replace('_', '-');
+      .replace('_', '-')
+      .replace(/^[a-z]+/, (base) => languageAliases[base] ?? base);
     return code === language || code.startsWith(language + '-');
   }
   function cueAt(cues, time) {
@@ -98,7 +138,7 @@
     const blocks = [];
     for (const cue of cues) {
       const block = blocks.at(-1);
-      const sentence = block && /[.!?…][”’»"')\]]*$/u.test(block.text);
+      const sentence = block && /[.!?…。！？؟।][”’»"'」』)\]]*$/u.test(block.text);
       if (
         !block ||
         sentence ||
@@ -108,7 +148,7 @@
       ) {
         blocks.push({ ...cue, parts: [cue] });
       } else {
-        block.text += ' ' + cue.text;
+        block.text = joinText(block.text, cue.text);
         if (Number.isFinite(cue.end)) block.end = Math.max(block.end, cue.end);
         block.parts.push(cue);
       }
@@ -128,9 +168,7 @@
       this.changedAt = 0;
     }
     static split(text) {
-      return normalize(String(text || '').replace(/\[[^\]]*\]|>>/g, ' '))
-        .split(' ')
-        .filter(Boolean);
+      return normalize(String(text || '').replace(/\[[^\]]*\]|>>/g, ' ')).match(tokens) ?? [];
     }
     push(text, time) {
       const next = RollingCaptions.split(text);
@@ -156,13 +194,13 @@
       this.changedAt = time;
     }
     take(time) {
-      const limit = 16,
+      const limit = this.words.length && unspaced.test(this.words[0]) ? 40 : 16,
         ready = this.words.slice(0, limit);
-      let count = ready.findIndex((word, index) => index > 1 && /[.!?…][”’"')]*$/.test(word)) + 1;
+      let count = ready.findIndex((word, index) => index > 1 && /[.!?…。！？؟।][”’"'」』)]*$/.test(word)) + 1;
       if (!count && ready.length === limit)
-        count = ready.findLastIndex((word, index) => index > 3 && /[,;:]$/.test(word)) + 1 || limit;
+        count = ready.findLastIndex((word, index) => index > 3 && /[,;:、，；،]$/.test(word)) + 1 || limit;
       if (!count && time - this.changedAt >= 1) count = ready.length;
-      return this.words.splice(0, count).join(' ');
+      return this.words.splice(0, count).reduce(joinText, '');
     }
   }
   const unit = (value) => Math.max(0, Math.min(1, value));
@@ -289,30 +327,44 @@
       }
     }
   }
+  // Holds or slows the video through its speed. The player never sees a pause, so its button does not
+  // flicker, and every real pause belongs to the user.
   class PlaybackLease {
     constructor(video) {
       this.video = video;
       this.owned = false;
-      this.at = 0;
+      this.base = video.playbackRate || 1;
+      this.applied = this.base;
+      this.speed = 1;
+    }
+    apply() {
+      const rate = this.owned ? 0 : Math.round(this.base * this.speed * 100) / 100;
+      if (this.video.playbackRate === rate) return;
+      this.applied = rate;
+      this.video.playbackRate = rate;
+    }
+    // The user or the player has chosen another speed.
+    changed() {
+      const rate = this.video.playbackRate;
+      if (rate === this.applied) return;
+      if (rate > 0) this.base = rate;
+      this.applied = rate;
+      this.apply();
     }
     pause() {
-      if (!this.video.paused && !this.video.ended) {
-        this.owned = true;
-        this.at = this.video.currentTime;
-        this.video.pause();
-      }
-      return this.owned;
+      if (this.video.paused || this.video.ended) return this.owned;
+      this.owned = true;
+      this.apply();
+      return true;
     }
-    release(resume = true) {
-      const play =
-        this.owned &&
-        resume &&
-        this.video.paused &&
-        !this.video.ended &&
-        Math.abs(this.video.currentTime - this.at) < 0.5;
+    setSpeed(speed) {
+      this.speed = speed;
+      this.apply();
+    }
+    release() {
       this.owned = false;
-      if (play) Promise.resolve(this.video.play()).catch(() => {});
-      return play;
+      this.speed = 1;
+      this.apply();
     }
   }
   class AudioLease {
@@ -360,8 +412,10 @@
   }
   const api = {
     normalize,
+    withoutSounds,
+    spokenLetters,
     speechRate,
-    targetLanguages,
+    languages,
     piperVoices,
     languagePair,
     matchesLanguage,

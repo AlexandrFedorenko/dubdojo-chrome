@@ -1,5 +1,6 @@
 /* Real YouTube player, Chrome Translator and the default voice.
-   YouTube sends automated profiles an empty caption file, so this test supplies its own automatic captions. */
+   YouTube sends automated profiles an empty caption file, so this test supplies its own automatic captions.
+   The transcript button is taken away for that part. Then it returns and YouTube's own transcript is used. */
 const assert = require('node:assert/strict');
 const { withChrome, supplyVoices } = require('./chrome.cjs');
 const url = process.env.DUBDOJO_QA_VIDEO || 'https://www.youtube.com/watch?v=aircAruvnKk';
@@ -82,6 +83,7 @@ withChrome(async ({ open, openPanel }) => {
   await video.run(media + '.pause()');
   await video.until(media + '.paused', 'paused for first-run downloads');
   await video.run(`window.qa={pauses:0,changes:0,last:''};${media}.addEventListener('pause',()=>qa.pauses++);
+    window.taken=[...document.querySelectorAll('ytd-video-description-transcript-section-renderer')].map(n=>[n,n.parentNode]);taken.forEach(([n])=>n.remove());
     setInterval(()=>{const t=[...document.querySelectorAll('.ytp-caption-window-rollup .ytp-caption-segment')].map(n=>n.textContent).join(' ');if(t!==qa.last){qa.last=t;qa.changes++;}},50);1`);
   const panel = await openPanel(video, url);
   await panel.run(`window.lines=[];new MutationObserver(()=>{const v=[$('original').textContent,$('translated').textContent];
@@ -90,7 +92,8 @@ withChrome(async ({ open, openPanel }) => {
   if (mode === 'voice') await panel.until("$('voice').value", 'default voice');
   await supplyVoices(panel);
   await panel.run("$('start').click()");
-  await panel.until('running', 'language pack and voice', 60);
+  // The language model comes from Chrome's servers, so a slow network needs more time.
+  await panel.until('running', 'language pack and voice', 200);
   await video.run(media + '.play()');
   try {
     await panel.until('lines.length>=4', 'four translated phrases', 40);
@@ -131,7 +134,25 @@ withChrome(async ({ open, openPanel }) => {
     '!document.getElementById("dubdojo-caption-overlay")&&!' + media + '.muted',
     'restored player',
   );
-  console.log('Real YouTube player passed with supplied automatic captions.');
+  const section = 'ytd-video-description-transcript-section-renderer button';
+  await video.run(
+    `taken.forEach(([n,parent])=>parent.append(n));qa.pauses=0;${media}.currentTime=0;${media}.play();1`,
+  );
+  await video.until(`document.querySelector('${section}')`, 'transcript button');
+  await panel.run("lines.length=0;$('start').click()");
+  await panel.until('lines.length>=2', 'two phrases from the transcript', 30);
+  const known = await panel.run('lines');
+  assert.ok(!known.some(([source]) => text.includes(source)), 'The transcript was not used');
+  const opened = await video.run(
+    `!!document.querySelector('ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"][target-id*="transcript"]')`,
+  );
+  assert.equal(opened, false, 'The transcript panel stayed open');
+  // The video may wait for a slow voice, but not on every phrase.
+  const waits = await video.run('qa.pauses');
+  assert.ok(waits < known.length, 'Too many pauses with a transcript: ' + waits);
+  console.log(JSON.stringify({ transcript: known, pauses: waits }));
+  await panel.run("$('stop').click()");
+  console.log('Real YouTube player passed with supplied automatic captions and its own transcript.');
 }).catch((error) => {
   console.error(error);
   process.exitCode = 1;

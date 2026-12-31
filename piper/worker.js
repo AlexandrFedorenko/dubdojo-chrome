@@ -1,17 +1,17 @@
 /* Runs a Piper voice: espeak-ng turns text into phonemes, ONNX Runtime turns phonemes into sound. */
 importScripts('ort.wasm.min.js', 'piper_phonemize.js');
-const SAMPLE_RATE = 22050,
-  NOISE = 0.5,
-  NOISE_WIDTH = 0.333;
+const SAMPLE_RATE = 22050;
 let session = null,
   language = '',
+  knownSymbols = Infinity,
+  variation = [],
   assets = null;
 const file = async (name, type) => {
   const response = await fetch(name);
   if (!response.ok) throw new Error('Missing ' + name);
   return response[type]();
 };
-async function load({ model, lang, threads }) {
+async function load({ model, lang, threads, symbols = Infinity, noise = [0.5, 0.333] }) {
   ort.env.wasm.numThreads = self.crossOriginIsolated ? threads : 1;
   ort.env.wasm.wasmPaths = new URL('.', location.href).href;
   assets ??= await Promise.all([
@@ -24,6 +24,8 @@ async function load({ model, lang, threads }) {
   await previous?.release();
   session = await ort.InferenceSession.create(model, { executionProviders: ['wasm'] });
   language = lang;
+  knownSymbols = symbols;
+  variation = noise;
 }
 async function phonemeIds(text) {
   const [binary, data, ids] = assets,
@@ -46,7 +48,8 @@ async function phonemeIds(text) {
   ]);
   const result = [...ids['^'], ...ids._];
   for (const line of lines)
-    for (const phoneme of JSON.parse(line).phonemes) if (ids[phoneme]) result.push(...ids[phoneme], ...ids._);
+    for (const phoneme of JSON.parse(line).phonemes)
+      if (ids[phoneme]?.[0] < knownSymbols) result.push(...ids[phoneme], ...ids._);
   return [...result, ...ids.$];
 }
 async function say({ text, rate }) {
@@ -54,7 +57,7 @@ async function say({ text, rate }) {
   const { output } = await session.run({
     input: new ort.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]),
     input_lengths: new ort.Tensor('int64', BigInt64Array.of(BigInt(ids.length)), [1]),
-    scales: new ort.Tensor('float32', Float32Array.of(NOISE, 1 / rate, NOISE_WIDTH), [3]),
+    scales: new ort.Tensor('float32', Float32Array.of(variation[0], 1 / rate, variation[1]), [3]),
   });
   // Each phrase uses its own full volume range, as in Piper itself.
   const samples = Float32Array.from(output.data);
