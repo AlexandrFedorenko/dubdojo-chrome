@@ -10,6 +10,7 @@ out.mkdir(exist_ok=True, parents=True)
 art = root / 'docs/store-assets'
 (out / 'screenshots').mkdir(exist_ok=True)
 copyfile(art / 'tile.png', out / 'tile.png')
+copyfile(art / 'marquee.png', out / 'marquee.png')
 for shot in art.glob('[0-9][0-9]-*.png'):
     copyfile(shot, out / 'screenshots' / shot.name)
 copyfile(root / 'assets/icon128.png', out / 'icon128.png')

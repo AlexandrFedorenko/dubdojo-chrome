@@ -1,6 +1,6 @@
 # DubDojo Privacy Policy
 
-Version 1.0.4, December 31, 2026.
+Version 1.0.5, December 31, 2026.
 
 DubDojo translates video captions between the languages you choose and can read the translation aloud. It runs only in the video tab where you click its icon, on YouTube, Udemy or another site with an HTML5 video. There it reads the video address and title, the captions shown in the player, the transcript, and the player state. After you start translating, it can open the video transcript, turn captions on and choose their language. During voice-over it can slow down or briefly hold the video and change its volume. It does not record your microphone or the video's audio.
 

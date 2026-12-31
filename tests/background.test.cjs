@@ -122,7 +122,7 @@ test('a new installation opens the guide and an update changes nothing', async (
   assert.deepEqual(h.opened, ['chrome-extension://self/welcome.html']);
   const other = harness();
   other.chrome.runtime.onInstalled.emit({ reason: 'install' });
-  assert.deepEqual({ ...other.stored[0] }, { firstRun: true });
+  assert.deepEqual({ ...other.stored[0] }, { firstRun: true, targetLanguage: 'uk' });
 });
 
 test('reconnected panel releases only the interrupted tab session before confirming the channel', async () => {

@@ -120,7 +120,7 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   const language = languages.find((item) => matchesLanguage(chrome.i18n.getUILanguage(), item));
   void chrome.storage.local.set({
     firstRun: true,
-    ...(language && language !== 'en' ? { targetLanguage: language } : {}),
+    targetLanguage: language && language !== 'en' ? language : 'uk',
   });
   void chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') });
 });

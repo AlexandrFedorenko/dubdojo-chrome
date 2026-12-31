@@ -14,9 +14,20 @@ withChrome(async ({ cdp, open, openPanel, panelUrl }) => {
     .filter(el=>!el.children.length&&!el.closest('#ui-language,#voice,code')&&/[а-яёіїє]/i.test(el.textContent)).map(el=>el.textContent)`),
     [],
   );
-  await panel.until("$('voice').value==='dubdojo:piper-denis'", 'default Russian Piper voice');
+  await panel.until("$('voice').value==='dubdojo:piper-lada'", 'default Ukrainian Piper voice');
   // Chrome delays sound in a tab that was never visible, so the samples are checked here.
-  for (const name of ['natasha', 'denis']) {
+  for (const [language, name] of [
+    ['uk', 'mykyta'],
+    ['ru', 'denis'],
+    ['uk', 'lada'],
+  ]) {
+    await panel.run(
+      `if($('target-language').value!=='${language}'){$('target-language').value='${language}';$('target-language').dispatchEvent(new Event('change'))}`,
+    );
+    await panel.until(
+      `[...$('voice').options].some((o)=>o.value==='dubdojo:piper-${name}')`,
+      name + ' offered',
+    );
     await panel.run(`$('voice').value='dubdojo:piper-${name}';$('voice').dispatchEvent(new Event('change'))`);
     await panel.run("$('test-voice').click()");
     await panel.until('sample&&sample.currentTime>.1', name + ' sample before download');

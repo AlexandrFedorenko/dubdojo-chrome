@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = """
 LICENSE NOTICE.txt manifest.json
-_locales/en/messages.json _locales/ru/messages.json _locales/uk/messages.json
+_locales/en/messages.json _locales/uk/messages.json
 background.js core.js lesson-core.js caption-sources.js content.js
 panel.html panel-channel.js panel.js welcome.html welcome.js speech-samples.js voice-models.js piper.js
 transcript-panel.js lesson-preparation.js locale.js translation.js panel-help.js

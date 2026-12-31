@@ -1,4 +1,4 @@
-/* Listing and welcome page images in three languages: the sample lesson next to the real panel. No network access. */
+/* Listing and welcome page images for the store and the welcome page: the sample lesson next to the real panel. No network access. */
 const fs = require('node:fs');
 const { join } = require('node:path');
 const { withChrome } = require('./chrome.cjs');
@@ -7,7 +7,7 @@ const url = 'https://www.youtube.com/watch?v=abcdefghijk';
 const languages = {
   en: {
     folder: '',
-    target: 'ru',
+    target: 'uk',
     titles: [
       'Watch English lessons with translated subtitles',
       'Hear the translation read aloud',
@@ -15,16 +15,8 @@ const languages = {
       'Make the subtitles comfortable to read',
     ],
   },
-  ru: {
-    folder: 'ru',
-    target: 'ru',
-    titles: [
-      'Смотрите английские уроки с русскими субтитрами',
-      'Включите озвучку на русском',
-      'Сравнивайте тексты и переходите к нужной фразе',
-      'Настройте субтитры под себя',
-    ],
-  },
+  // The welcome page follows a Russian Chrome, but the store has no Russian listing.
+  ru: { target: 'ru' },
   uk: {
     folder: 'uk',
     target: 'uk',
@@ -71,6 +63,17 @@ const browser = (video, panel) => `<!doctype html><meta charset="utf-8"><style>
     img{position:absolute;top:48px;height:648px}
     </style><i style="left:20px"></i><i style="left:42px"></i><i style="left:64px"></i><b></b>
     <img style="left:0;width:840px" src="data:image/png;base64,${video}"><img style="left:840px;width:360px" src="data:image/png;base64,${panel}">`;
+const marquee = (panel) => {
+  const mark = fs.readFileSync(join(root, 'assets/mark.svg')).toString('base64');
+  const font = fs.readFileSync(join(root, 'assets/IBMPlexSans-SemiBold.ttf')).toString('base64');
+  return `<!doctype html><meta charset="utf-8"><style>
+    @font-face{font-family:Plex;src:url(data:font/ttf;base64,${font})}
+    body{margin:0;width:1400px;height:560px;overflow:hidden;background:linear-gradient(110deg,#0c1017,#1c2b44);color:#f4f7fc;font:30px/1.4 Plex}
+    main{position:absolute;left:90px;top:112px;width:800px}
+    .mark{height:76px}h1{margin:26px 0 14px;font-size:62px;line-height:1.1;font-weight:400}p{margin:0;color:#bfcbe0}b{display:block;margin-top:30px;font-weight:400;color:#38d5f2}
+    .panel{position:absolute;left:960px;top:40px;height:648px;border-radius:12px;outline:1px solid #41536c}
+    </style><main><img class="mark" src="data:image/svg+xml;base64,${mark}"><h1>Subtitles and voice-over in your language</h1><p>More than 30 languages, translated on your computer</p><b>YouTube · Udemy · Coursera</b></main><img class="panel" src="data:image/png;base64,${panel}">`;
+};
 const images = [];
 const welcomeImages = [];
 async function capture({ open, openPanel }) {
@@ -97,7 +100,7 @@ async function capture({ open, openPanel }) {
   const change = (id, value) =>
     panel.run(`$('${id}').value='${value}';$('${id}').dispatchEvent(new Event('change'))`);
   for (const [language, { folder, target, titles }] of Object.entries(languages)) {
-    const out = join(root, 'docs/store-assets', folder);
+    const out = join(root, 'docs/store-assets', folder ?? '');
     fs.mkdirSync(out, { recursive: true });
     const save = (index, lesson, controls) =>
       images.push({ file: join(out, names[index] + '.png'), title: titles[index], lesson, controls });
@@ -128,6 +131,7 @@ async function capture({ open, openPanel }) {
     await size(panel, 360, 648, 1);
     await panel.run("$('stop').click()");
     await panel.until("phase==='idle'", 'stop');
+    if (!titles) continue;
     const first = await startLesson(target);
     const lesson = await shot(video);
     save(0, lesson, await shot(panel));
@@ -173,6 +177,9 @@ async function compose({ open }) {
     await show(layout(title, lesson, controls));
     fs.writeFileSync(file, Buffer.from(await shot(canvas), 'base64'));
   }
+  await size(canvas, 1400, 560, 1);
+  await show(marquee(images[0].controls));
+  fs.writeFileSync(join(root, 'docs/store-assets/marquee.png'), Buffer.from(await shot(canvas), 'base64'));
   console.log('Images saved to docs/store-assets and assets/welcome-*.webp.');
 }
 withChrome(capture)

@@ -19,11 +19,11 @@ DubDojo is a free Chrome extension for YouTube and Udemy. Chrome translates capt
   <thead><tr><th scope="col">Live translation</th><th scope="col">Prepared subtitles</th></tr></thead>
   <tbody>
     <tr>
-      <td valign="top"><img src="docs/screenshots/live-translation.png" width="360" alt="DubDojo's English interface translating an English caption into Russian"></td>
-      <td valign="top"><img src="docs/screenshots/prepared-subtitles.png" width="360" alt="DubDojo's English interface showing a bilingual transcript with clickable timestamps"></td>
+      <td valign="top"><img src="docs/store-assets/01-translated-captions.png" width="440" alt="A sample lesson with Ukrainian subtitles next to the DubDojo panel"></td>
+      <td valign="top"><img src="docs/store-assets/03-bilingual-transcript.png" width="440" alt="The DubDojo panel showing a bilingual transcript with clickable timestamps"></td>
     </tr>
     <tr>
-      <td valign="top">Chrome Translator processing sample captions in a YouTube test session.</td>
+      <td valign="top">A sample lesson with prepared translations.</td>
       <td valign="top">An imported sample SRT with original lines, translations and jump controls.</td>
     </tr>
   </tbody>
@@ -32,8 +32,8 @@ DubDojo is a free Chrome extension for YouTube and Udemy. Chrome translates capt
 ## Features
 
 - **Live subtitles** show the translation over the video and the original next to it when enabled.
-- **Local voice-over** uses seven Piper voices for Russian and Ukrainian, or a system voice for any language. Voices can be previewed before the download and deleted later. With subtitle timings available, DubDojo prepares up to eight phrases ahead and slows the video a little when the voice falls behind.
-- **Any language pair** of Chrome Translator, more than 30 languages. English to Russian is the default.
+- **Local voice-over** uses seven Piper voices for Ukrainian and Russian, or a system voice for any language. Voices can be previewed before the download and deleted later. With subtitle timings available, DubDojo prepares up to eight phrases ahead and slows the video a little when the voice falls behind.
+- **Any language pair** of Chrome Translator, more than 30 languages. A new installation translates into the Chrome language, or into Ukrainian when Chrome is in English.
 - **Prepared subtitles** let you compare both languages, jump to a line and export a translated SRT when timestamps are available.
 - **SRT and VTT import** lets you supply a caption track. A glossary helps keep technical terms consistent across a lesson.
 
